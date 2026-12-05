@@ -27,3 +27,12 @@ test*.*
 */logs
 */.derma-python-exe
 */build_env.log
+*/tmp
+*/metrics/*.json
+*/metrics/*.jpg
+*/metrics/*.jpeg
+*/metrics/*.png
+*/metrics/**/*.json
+*/metrics/**/*.jpg
+*/metrics/**/*.jpeg
+*/metrics/**/*.png
