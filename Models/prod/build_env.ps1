@@ -61,6 +61,28 @@ else {
     }
 }
 
+Write-Log "Checking .NET HTTPS dev certificate trust status..."
+if (Get-Command dotnet -ErrorAction SilentlyContinue) {
+    dotnet dev-certs https --check --trust *> $null
+    if ($LASTEXITCODE -eq 0) {
+        Write-Log ".NET HTTPS dev certificate is already installed and trusted."
+    }
+    else {
+        Write-Log ".NET HTTPS dev certificate is not installed or not trusted. Starting installation (please click 'Yes' in the Windows security dialog)"
+        dotnet dev-certs https --trust *> $null
+        dotnet dev-certs https --check --trust *> $null
+        if ($LASTEXITCODE -eq 0) {
+            Write-Log ".NET HTTPS dev certificate has been successfully installed and trusted."
+        }
+        else {
+            Write-Log "WARNING: .NET HTTPS dev certificate is NOT installed/trusted. This certificate MUST be installed and trusted for the application to work properly! Run 'dotnet dev-certs https --trust' manually later." -Level "WARN"
+        }
+    }
+}
+else {
+    Write-Log "WARNING: 'dotnet' CLI not found in PATH. Cannot verify or install .NET HTTPS dev certificate. This certificate MUST be installed for the application to work properly." -Level "WARN"
+}
+
 Write-Log "Detecting Python interpreter path for '$EnvName'..."
 $PythonExe = (
     conda run -n $EnvName python -c "import sys; print(sys.executable)" |
@@ -91,10 +113,7 @@ $DotEnvFile = Join-Path $ModelsRoot ".env"
 if (-not (Test-Path $DotEnvFile)) {
 @"
 DERMA_API_URL=
-DERMA_EMAIL=
-DERMA_PASSWORD=
 DERMA_API_KEY=
-SAMPLE_IMAGE_PATH=
 "@ | Out-File -FilePath $DotEnvFile -Encoding utf8
 
     Write-Log "Created .env template at '$DotEnvFile'."
