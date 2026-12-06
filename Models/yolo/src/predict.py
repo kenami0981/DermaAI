@@ -142,7 +142,7 @@ def load_sahi_model(model_path=None, confidence_threshold=None):
 
 def calculate_score(results, face_area=None, max_count=100):
     """
-    Calculate the Normalized Acne Severity Index (NASI).
+    Calculate the Normalized Acne Severity Index (NASI) - old version (new is in /prod)
 
     NASI is a normalized acne severity metric in the range [0, 1].
     Instead of relying only on the number of detected lesions, it combines
@@ -360,7 +360,7 @@ def run_sahi(image, model, tta=True):
         object_prediction_list=predictions
     )
 
-def run_inference(image_path, model, session_dir, preprocess=True, tta=True, sahi=False):
+def run_inference(image_path, model, session_dir, preprocess=True, tta=True, sahi=False, save_outputs=True):
     """
     Run full prediction pipeline on one image.
     Returns:
@@ -377,7 +377,8 @@ def run_inference(image_path, model, session_dir, preprocess=True, tta=True, sah
     if img_org is None:
         return None
 
-    img_output_folder = create_output_folder(session_dir, image_path)
+    img_output_folder = (create_output_folder(session_dir, image_path) if save_outputs else None)
+    final_img_path = None
 
     # Apply enhancement if enabled
     img_input = enhance_details(img_org) if preprocess else img_org
@@ -402,17 +403,24 @@ def run_inference(image_path, model, session_dir, preprocess=True, tta=True, sah
         h, w = img_input.shape[:2]
         dynamic_line_width = max(round(max(h, w) / 600), 1)
 
+        predict_kwargs = (
+            {
+                "save": True,
+                "project": str(img_output_folder),
+                "name": "temp",
+                "show_labels": True,
+                "line_width": dynamic_line_width,
+                "exist_ok": True,
+            }
+            if save_outputs
+            else {"save": False}
+        )
         results = model.predict(
             source=img_input,
             imgsz=adjust_img_size(IMG_SIZE),
             conf=CONF_THRESHOLD,
-            save=True,
-            project=str(img_output_folder),
-            name="temp",
-            show_labels=True,
-            line_width=dynamic_line_width,
-            exist_ok=True,
-            augment=False 
+            augment=False,
+            **predict_kwargs,
         )
 
         # Securely merge objects using tensor operations
@@ -448,17 +456,24 @@ def run_inference(image_path, model, session_dir, preprocess=True, tta=True, sah
         h, w = img_input.shape[:2]
         dynamic_line_width = max(round(max(h, w) / 600), 1)
 
+        predict_kwargs = (
+            {
+                "save": True,
+                "project": str(img_output_folder),
+                "name": "temp",
+                "show_labels": True,
+                "line_width": dynamic_line_width,
+                "exist_ok": True,
+            }
+            if save_outputs
+            else {"save": False}
+        )
         results = model.predict(
             source=img_input,
             imgsz=IMG_SIZE,
             conf=CONF_THRESHOLD,
-            save=True,
-            project=str(img_output_folder),
-            name="temp",
-            show_labels=True,
-            line_width=dynamic_line_width,
-            exist_ok=True,
-            augment=False
+            augment=False,
+            **predict_kwargs,
         )
 
     # Global Post-Processing - run NMS across ALL modes to aggressively filter overlapping boxes
@@ -469,33 +484,32 @@ def run_inference(image_path, model, session_dir, preprocess=True, tta=True, sah
         keep_indices = nms(global_boxes, global_scores, iou_threshold=NMS_IOU_THRESHOLD)
         results[0].boxes.data = results[0].boxes.data[keep_indices]
 
-    # Handle file moving and cleaning for standard/TTA modes where 'temp' exists
-    if not sahi:
+    if save_outputs:
+      if not sahi:
         temp_dir = img_output_folder / "temp"
-        temp_file = next(temp_dir.glob("*"), None) if temp_dir.exists() else None
+        temp_file = (
+            next(temp_dir.glob("*"), None) if temp_dir.exists() else None
+        )
 
         if temp_file and temp_file.exists():
-            final_img_path = img_output_folder / temp_file.name
-            shutil.move(str(temp_file), str(final_img_path))
-            shutil.rmtree(str(temp_dir))
+          final_img_path = img_output_folder / temp_file.name
+          shutil.move(str(temp_file), str(final_img_path))
+          shutil.rmtree(str(temp_dir))
         else:
-            final_img_path = image_path
+          final_img_path = image_path
 
-    # Save standard image0.jpg with conf for SAHI execution or update it after global NMS
-    if results and len(results) > 0:
+      if results and len(results) > 0:
         h, w = results[0].boxes.orig_shape
         dynamic_line_width = max(round(max(h, w) / 600), 1)
-        
-        # For SAHI it creates the file, for standard/TTA it overwrites the "temp" version with the newly clean NMS version
-        annotated_img0 = results[0].plot(labels=True, conf=True, line_width=dynamic_line_width)
+
+        annotated_img0 = results[0].plot(
+            labels=True, conf=True, line_width=dynamic_line_width
+        )
         cv2.imwrite(str(final_img_path), annotated_img0)
 
-    # Generate and save "image_clean.jpg" for all modes
-    if results and len(results) > 0:
-        h, w = results[0].boxes.orig_shape
-        dynamic_line_width = max(round(max(h, w) / 600), 1)  # For 1280px line width is ~2
-
-        annotated_img = results[0].plot(labels=False, conf=False, line_width=dynamic_line_width)
+        annotated_img = results[0].plot(
+            labels=False, conf=False, line_width=dynamic_line_width
+        )
         clean_img_path = img_output_folder / "image_clean.jpg"
         cv2.imwrite(str(clean_img_path), annotated_img)
 
@@ -505,21 +519,40 @@ def run_inference(image_path, model, session_dir, preprocess=True, tta=True, sah
     score = calculate_score(results)
     end = time.time()
 
-    model_name_str = getattr(model, "model_path", "unknown_model")
-
-    return save_results(
-        img_output_folder,
-        image_path,
-        final_img_path,
-        score,
-        detections,
-        end - start,
-        model_name=model_name_str,
-        tta=tta,
-        sahi=sahi
+    raw_model_path = (
+        getattr(model, "ckpt_path", None)
+        or getattr(model, "model_path", None)
+        or str(BEST_MODEL)
     )
+    model_name_str = Path(str(raw_model_path)).stem
 
-def run_pipeline(input_arg, preprocess=True, tta=True, sahi=False):
+    if save_outputs:
+      return save_results(
+          img_output_folder,
+          image_path,
+          final_img_path,
+          score,
+          detections,
+          end - start,
+          model_name=model_name_str,
+          tta=tta,
+          sahi=sahi,
+      )
+
+    return {
+        "model": str(model_name_str),
+        "score": score,
+        "time": round(end - start, 3),
+        "tta_applied": tta,
+        "sahi_applied": sahi,
+        "detections": detections,
+        "image": {
+            "input": image_path.name,
+            "output": None,
+        },
+    }
+
+def run_pipeline(input_arg, preprocess=True, tta=True, sahi=False, save_outputs=True):
     """Main orchestration logic for inference."""
     model = load_sahi_model() if sahi else load_model()
     
@@ -555,13 +588,21 @@ def run_pipeline(input_arg, preprocess=True, tta=True, sahi=False):
 
     mode_name = "_".join(modes) if modes else "standard"
     session_name = f"predict_{BEST_MODEL.stem}_{mode_name}_{timestamp}"
-    session_dir = RUNS_DIR / "predict" / session_name
+    session_dir = RUNS_DIR / "predict" / session_name if save_outputs else None
 
     print(f"\nSTARTING INFERENCE | Images: {len(files)} | Session: {session_name}\n")
 
     all_results = []
     for img_p in tqdm(files, desc="Inference", unit="image"):
-        res = run_inference(img_p, model, session_dir, preprocess=preprocess, tta=tta, sahi=sahi)
+        res = run_inference(
+            img_p,
+            model,
+            session_dir,
+            preprocess=preprocess,
+            tta=tta,
+            sahi=sahi,
+            save_outputs=save_outputs,
+        )
         if res:
             all_results.append(res)
 
@@ -575,12 +616,19 @@ def main():
     parser.add_argument("--no_preprocess", action="store_false", dest="preprocess", help="Disable enhancement")
     parser.add_argument("--tta", action="store_true", help="Enable Test-Time Augmentation")
     parser.add_argument("--sahi", action="store_true", help="Enable SAHI sliced inference")
-    parser.set_defaults(preprocess=True, tta=False, sahi=False)
+    parser.add_argument("--no_save", action="store_false", dest="save_outputs", help="Disable saving outputs")
+    parser.set_defaults(preprocess=True, tta=False, sahi=False, save_outputs=True)
 
     args = parser.parse_args()
 
     try:
-        run_pipeline(args.image, preprocess=args.preprocess, tta=args.tta, sahi=args.sahi)
+      run_pipeline(
+          args.image,
+          preprocess=args.preprocess,
+          tta=args.tta,
+          sahi=args.sahi,
+          save_outputs=args.save_outputs,
+      )
     except Exception as e:
         print(f"Error: {e}")
 
