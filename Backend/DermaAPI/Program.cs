@@ -24,7 +24,7 @@ builder.Services.AddCors(opt =>
 {
     opt.AddPolicy("CorsPolicy", policy =>
     {
-        policy.AllowAnyHeader().AllowAnyMethod().WithOrigins("http://localhost:5173");
+        policy.AllowAnyHeader().AllowAnyMethod().WithOrigins("http://127.0.0.1:5173");
     });
 });
 builder.Services.AddMediatR(cfg =>
