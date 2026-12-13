@@ -12,6 +12,7 @@ export function LoginPage() {
 
     const [email, setEmail] = useState("");
     const [password, setPassword] = useState("");
+    const [userName, setUserName] = useState("");
     const [confirmPassword, setConfirmPassword] = useState("");
 
     const [error, setError] = useState("");
@@ -32,6 +33,7 @@ export function LoginPage() {
             if (isRegister) {
                 await api.post("/Account/register", {
                     email,
+                    userName,
                     password
                 });
 
@@ -101,7 +103,7 @@ export function LoginPage() {
                 </div>
 
                 <form onSubmit={handleSubmit}>
-
+                    
                     <div className="form-group">
                         <label htmlFor="email">Email</label>
                         <input
@@ -113,6 +115,19 @@ export function LoginPage() {
                             required
                         />
                     </div>
+                    {isRegister && (
+                    <div className="form-group">
+                        <label htmlFor="userName">Username</label>
+                        <input
+                            id="username"
+                            type="text"
+                            placeholder="Wpisz nazwę użytkownika"
+                            value={userName}
+                            onChange={(e) => setUserName(e.target.value)}
+                            required
+                        />
+                    </div>
+                    )}
 
                     <div className="form-group">
                         <label htmlFor="password">Hasło</label>

@@ -18,7 +18,6 @@ export const routes: RouteObject[] = [
                 path: "login",
                 element: <LoginPage />
             },
-            { path: "info", element: <MainPage /> },
             { index: true, element: <MainPage /> }, 
             {
                 element: <ProtectedRoute />,
