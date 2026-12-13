@@ -1,10 +1,11 @@
 import { useEffect, useState } from "react";
 import api from "../services/api";
 import { type SkinAnalysis, AnalysisStatus, Tag } from "../dto/analysis";
-
+import { useNavigate } from "react-router-dom";
 
 
 export const AnalysisList = () => {
+    const navigate = useNavigate();
     const statusLabels: Record<AnalysisStatus, string> = {
     [AnalysisStatus.Pending]: "Oczekuje",
     [AnalysisStatus.Processing]: "W trakcie analizy",
@@ -47,7 +48,7 @@ const tagLabels: Record<Tag, string> = {
     return (
         <div style={styles.grid}>
             {analyses.map((a) => (
-                <div key={a.id} style={styles.card}>
+                <div key={a.id} style={styles.card} onClick={() => navigate(`/analysis/${a.id}`)}>
                     <div style={styles.header}>
                         <strong>{new Date(a.uploadDate).toLocaleDateString("pl-PL")}</strong>
                         <span style={styles.badge}>{statusLabels[a.status]}</span>
@@ -90,6 +91,7 @@ const styles: Record<string, React.CSSProperties> = {
         padding: "16px",
         background: "#fff",
         boxShadow: "0 2px 6px rgba(0,0,0,0.06)",
+        cursor: "pointer"
     },
     header: { display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "8px" },
     badge: { fontSize: "12px", padding: "2px 8px", borderRadius: "999px", background: "#eef" },
