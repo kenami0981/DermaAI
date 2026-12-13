@@ -144,6 +144,8 @@ namespace Derma.Infrastructure.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("userId");
+
                     b.ToTable("CosmeticUsage");
                 });
 
@@ -197,6 +199,8 @@ namespace Derma.Infrastructure.Migrations
                         .HasColumnType("TEXT");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("userId");
 
                     b.ToTable("SkinAnalysis");
                 });
@@ -357,12 +361,30 @@ namespace Derma.Infrastructure.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("Derma.Domain.CosmeticUsage", b =>
+                {
+                    b.HasOne("Derma.Domain.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("userId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Derma.Domain.Detection", b =>
                 {
                     b.HasOne("Derma.Domain.AnalysisResult", null)
                         .WithMany("Detections")
                         .HasForeignKey("AnalysisResultId")
                         .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Derma.Domain.SkinAnalysis", b =>
+                {
+                    b.HasOne("Derma.Domain.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("userId")
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });
 

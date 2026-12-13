@@ -26,11 +26,23 @@ namespace Derma.Infrastructure
                 .HasIndex(x => new { x.SkinAnalysisId, x.Tag })
                 .IsUnique();
 
+            //relacja AnalysisResult do SkinAnalysis
             modelBuilder.Entity<SkinAnalysis>()
                 .HasOne(a => a.Result)
                 .WithOne()
                 .HasForeignKey<AnalysisResult>(r => r.skinAnalysisId)
                 .OnDelete(DeleteBehavior.Cascade);
+            //relacja SkinAnalysis  do AppUser
+            modelBuilder.Entity<SkinAnalysis>()
+                .HasOne<AppUser>()
+                .WithMany()
+                .HasForeignKey(a => a.userId)
+                .OnDelete(DeleteBehavior.Restrict);
+            modelBuilder.Entity<CosmeticUsage>()
+                .HasOne<AppUser>()
+                .WithMany()
+                .HasForeignKey(c => c.userId)
+                .OnDelete(DeleteBehavior.Restrict);
         }
     }
 }
