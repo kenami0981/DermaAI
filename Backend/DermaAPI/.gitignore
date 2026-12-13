@@ -7,4 +7,6 @@ obj/
 node_modules/
 .env
 Outputs/*
+Uploads/*
 !Outputs/.gitkeep
+!Uploads/.gitkeep

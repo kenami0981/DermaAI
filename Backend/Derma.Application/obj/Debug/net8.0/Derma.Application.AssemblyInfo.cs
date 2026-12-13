@@ -14,7 +14,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("Derma.Application")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+8f03e1738400dcc72b258241e9c2ed5fc92cc583")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+972f2150576f4f8aba7a4c2431d994972dd72142")]
 [assembly: System.Reflection.AssemblyProductAttribute("Derma.Application")]
 [assembly: System.Reflection.AssemblyTitleAttribute("Derma.Application")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]
