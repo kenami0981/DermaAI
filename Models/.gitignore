@@ -6,6 +6,12 @@
 */tests/**/*
 */archive/**/*
 
+new_model_placeholder/models/
+new_model_placeholder/new_model_placeholder/
+new_model_placeholder/runs/
+new_model_placeholder/wyniki_inferencji/
+new_model_placeholder/porownanie_*/
+
 !*/runs/**/.gitkeep
 !*/images/**/.gitkeep
 !*/data/**/.gitkeep
@@ -18,6 +24,19 @@
 *.bak
 *.tmp
 *.task
+*.pth
+*.pt
+*.onnx
+*.ckpt
+*.safetensors
+*.h5
+*.tflite
+*.bin
+prod/models/
+prod/reports/
+prod/logs/
+prod/tmp/
+prod/.derma-python-exe
 
 test*.*
 

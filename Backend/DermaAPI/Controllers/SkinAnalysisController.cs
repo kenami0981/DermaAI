@@ -41,7 +41,7 @@ namespace Derma.API.Controllers
         [HttpPost]
         [Authorize]
         [RequestSizeLimit(10_000_000)]
-        public async Task<IActionResult> CreateSkinAnalysis([FromForm] SkinAnalysisCreateRequest request)
+        public async Task<IActionResult> CreateSkinAnalysis([FromForm] SkinAnalysisCreateRequest request, [FromQuery] bool startPipeline = true)
         {
             var allowed = new[] { ".jpg", ".jpeg", ".png" };
             var extension = Path.GetExtension(request.Image.FileName).ToLowerInvariant();
@@ -83,7 +83,11 @@ namespace Derma.API.Controllers
             
             try
             {
-                await Mediator.Send(new SkinAnalysisCreate.Command { SkinAnalysis = skinAnalysis });
+                await Mediator.Send(new SkinAnalysisCreate.Command
+                {
+                    SkinAnalysis = skinAnalysis,
+                    StartPipeline = startPipeline
+                });
             }
             catch
             {
