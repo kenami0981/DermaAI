@@ -13,6 +13,23 @@ namespace Derma.API.Controllers
     
     public class SkinAnalysisController : BaseApiController
     {
+        private async Task<IActionResult> ShowImage(
+    Guid id, string folder, Func<Derma.Domain.SkinAnalysis, string?> getFileName)
+        {
+            var analysis = await Mediator.Send(new SkinAnalysisDetails.Query
+            { Id = id, UserId = CurrentUserId, IsAdmin = IsAdmin });
+            if (analysis == null) return NotFound();
+
+            var fileName = getFileName(analysis);
+            if (string.IsNullOrWhiteSpace(fileName)) return NotFound();
+
+            var path = Path.Combine(Directory.GetCurrentDirectory(), folder, Path.GetFileName(fileName));
+            if (!System.IO.File.Exists(path)) return NotFound();
+
+            var contentType = Path.GetExtension(path).ToLowerInvariant() == ".png"
+                ? "image/png" : "image/jpeg";
+            return PhysicalFile(path, contentType);
+        }
         private readonly IMediator _mediator;
         private Guid CurrentUserId =>
     Guid.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var id) ? id : Guid.Empty;
@@ -119,5 +136,14 @@ namespace Derma.API.Controllers
 
             return Ok();
         }
+        //zdjęcia do pobrania dla użytkownia
+        [HttpGet("{id}/image")]
+        [Authorize(AuthenticationSchemes = "Bearer,ApiKey")]
+        public Task<IActionResult> GetSkinAnalysisImage(Guid id)=> ShowImage(id, "Uploads", a => a.imageUrl);
+
+        [HttpGet("{id}/output-image")]
+        [Authorize(AuthenticationSchemes = "Bearer,ApiKey")]
+        public Task<IActionResult> GetSkinAnalysisOutputImage(Guid id)
+            => ShowImage(id, "Outputs", a => a.Result?.outputImageUrl);
     }
 }

@@ -18,7 +18,6 @@ export function Navbar() {
 
       <div className="navbar-links">
         <NavLink to="/" end>Strona główna</NavLink>
-        <NavLink to="/info">Info</NavLink>
         {isLoggedIn && (
           <>
             <NavLink to="/analysis">Analizy</NavLink>
