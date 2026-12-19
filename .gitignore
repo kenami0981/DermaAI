@@ -23,3 +23,50 @@ appsettings.*.json
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
+
+# Backend build artifacts
+**/bin/
+**/obj/
+
+# Local databases
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3
+
+# Runtime uploads and generated outputs
+Backend/DermaAPI/Uploads/*
+!Backend/DermaAPI/Uploads/.gitkeep
+Backend/DermaAPI/Outputs/*
+!Backend/DermaAPI/Outputs/.gitkeep
+
+# Model weights and generated model artifacts
+**/*.pth
+**/*.pt
+**/*.onnx
+**/*.ckpt
+**/*.safetensors
+**/*.h5
+**/*.tflite
+**/*.task
+**/*.bin
+Models/**/runs/
+Models/**/weights/
+Models/**/models/
+Models/**/reports/
+Models/**/logs/
+Models/**/tmp/
+Models/**/.derma-python-exe
+
+# Environment files
+.env
+.env.*
+!.env.example
+
+# Local backups and temporary files
+/tmp/
+
+# Editor settings
+.vscode/
+.idea/

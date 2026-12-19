@@ -23,6 +23,7 @@ namespace Derma.Application.SkinAnalysis
         public class Command : IRequest<Unit>
         {
             public required Derma.Domain.SkinAnalysis SkinAnalysis { get; set; }
+            public bool StartPipeline { get; set; } = true;
         }
 
         public class Handler : IRequestHandler<Command, Unit>
@@ -58,6 +59,9 @@ namespace Derma.Application.SkinAnalysis
                 );
 
                 await _context.SaveChangesAsync(cancellationToken);
+
+                if (!request.StartPipeline)
+                    return Unit.Value;
 
                 var projectRoot = FindProjectRoot();
                 var pythonPathFile = Path.Combine(projectRoot, "Models", "prod", ".derma-python-exe");

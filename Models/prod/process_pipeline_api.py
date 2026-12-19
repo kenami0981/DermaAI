@@ -3,6 +3,7 @@ Main integration pipeline: DermaAPI + detection models
 """
 
 import argparse
+import atexit
 import sys
 import time
 import uuid
@@ -17,6 +18,7 @@ from loguru import logger
 try:
     import prod_config
     import voting
+    import voting2
     import api_client
     from prod_config import logger
 
@@ -32,29 +34,117 @@ except Exception as exc:
     logger.exception(f"FATAL: failed to import detection modules: {exc}")
     raise
 
-# ==============================================================================
-# FASTER R-CNN INFERENCE & VOTING PLACEHOLDERS
-# ==============================================================================
-def load_faster_rcnn_model(weights_path: str | Path | None = None):
-    """
-    Placeholder. Currently reads Faster R-CNN detections JSON.
-    """
-    target = Path(weights_path) if weights_path else (
-        Path(prod_config.FASTER_RCNN_WEIGHTS_PATH) if prod_config.FASTER_RCNN_WEIGHTS_PATH else None
-    )
+try:
+    import cv2
+    import face_regions
+except Exception as exc:
+    cv2 = None
+    face_regions = None
+    logger.warning(f"Face filtering unavailable: {exc}")
 
-    if prod_config.FASTER_RCNN_JSON_PATH and prod_config.FASTER_RCNN_JSON_PATH.is_file():
+# ==============================================================================
+# FASTER R-CNN INFERENCE
+# ==============================================================================
+def _detectron2_num_classes(weights_path: Path) -> int:
+    try:
+        import torch
+
+        checkpoint = torch.load(weights_path, map_location="cpu", weights_only=True)
+        state = checkpoint.get("model", checkpoint) if isinstance(checkpoint, dict) else {}
+        weight = state.get("roi_heads.box_predictor.cls_score.weight") if isinstance(state, dict) else None
+        if weight is not None and len(weight.shape) >= 1:
+            return max(1, int(weight.shape[0]) - 1)
+    except Exception as exc:
+        # debug -> warning, żeby niezgodność liczby klas była widoczna
+        logger.warning(
+            f"[FRCNN] Could not infer class count from {weights_path.name}: {exc}; "
+            f"falling back to FASTER_RCNN_NUM_CLASSES={prod_config.FASTER_RCNN_NUM_CLASSES}."
+        )
+    return prod_config.FASTER_RCNN_NUM_CLASSES
+
+
+def load_faster_rcnn_model(weights_path: str | Path | None = None):
+    """Load the Faster R-CNN JSON fallback or a Detectron2 checkpoint."""
+    # JSON tylko gdy jawnie włączony flagą (domyślnie wyłączony),
+    # żeby testowy JSON nie przesłaniał prawdziwych wag.
+    use_json = bool(getattr(prod_config, "FASTER_RCNN_USE_JSON_TEST", False))
+    if use_json and prod_config.FASTER_RCNN_JSON_PATH and prod_config.FASTER_RCNN_JSON_PATH.is_file():
         try:
             data = json.loads(prod_config.FASTER_RCNN_JSON_PATH.read_text(encoding="utf-8"))
-            logger.info(f"[FRCNN-TEST] Loaded Faster R-CNN detections from {prod_config.FASTER_RCNN_JSON_PATH.name}")
+            logger.warning(
+                f"[FRCNN-TEST] Using STATIC detections from {prod_config.FASTER_RCNN_JSON_PATH.name} "
+                "(same result for every image) - test mode only!"
+            )
             return {"type": "json", "data": data}
         except (ValueError, OSError) as exc:
             logger.warning(f"[FALLBACK] Could not read Faster R-CNN JSON ({exc}).")
             return None
 
-    if target:
-        logger.info(f"[PLACEHOLDER] Faster R-CNN weights path set: {target}")
-    return None
+    target = Path(weights_path) if weights_path else (
+        Path(prod_config.FASTER_RCNN_WEIGHTS_PATH) if prod_config.FASTER_RCNN_WEIGHTS_PATH else None
+    )
+    if target is None:
+        logger.warning("[FALLBACK] FASTER_RCNN_WEIGHTS_PATH is not set; skipping Faster R-CNN.")
+        return None
+    if not target.is_file():
+        logger.warning(f"[FALLBACK] Faster R-CNN weights not found at {target}; skipping Faster R-CNN.")
+        return None
+
+    try:
+        import torch
+        from detectron2 import model_zoo
+        from detectron2.config import get_cfg
+        from detectron2.engine import DefaultPredictor
+    except Exception as exc:
+        logger.warning(
+            f"[FALLBACK] Detectron2 is unavailable for Faster R-CNN ({exc}); "
+            "install detectron2 in the pipeline Python environment to enable it."
+        )
+        return None
+
+    num_classes = _detectron2_num_classes(target)
+    class_map = prod_config.FASTER_RCNN_CLASS_MAPS.get(num_classes)
+    if class_map is None:
+        logger.warning(
+            f"[FRCNN] No class map registered for {num_classes} foreground classes; "
+            "using the configured v3 map."
+        )
+        class_map = prod_config.FASTER_RCNN_CLASS_MAP
+
+    device = prod_config.FASTER_RCNN_DEVICE or ("cuda" if torch.cuda.is_available() else "cpu")
+    if device.startswith("cuda") and not torch.cuda.is_available():
+        logger.warning(f"[FRCNN] Requested device '{device}' but CUDA is unavailable; using CPU.")
+        device = "cpu"
+
+    try:
+        cfg = get_cfg()
+        cfg.merge_from_file(model_zoo.get_config_file(prod_config.FASTER_RCNN_CONFIG))
+        cfg.MODEL.WEIGHTS = str(target)
+        cfg.MODEL.DEVICE = device
+        cfg.MODEL.ROI_HEADS.NUM_CLASSES = int(num_classes)
+        cfg.MODEL.ROI_HEADS.SCORE_THRESH_TEST = prod_config.FASTER_RCNN_SCORE_THRESH
+        cfg.MODEL.ANCHOR_GENERATOR.SIZES = [[8], [16], [32], [64], [128]]
+        cfg.INPUT.MIN_SIZE_TEST = prod_config.FASTER_RCNN_MIN_SIZE_TEST
+        cfg.INPUT.MAX_SIZE_TEST = prod_config.FASTER_RCNN_MAX_SIZE_TEST
+        cfg.TEST.DETECTIONS_PER_IMAGE = prod_config.FASTER_RCNN_DETECTIONS_PER_IMAGE
+        predictor = DefaultPredictor(cfg)
+    except Exception as exc:
+        logger.warning(f"[FALLBACK] Could not load Faster R-CNN checkpoint {target.name} ({exc}).")
+        return None
+
+    logger.info(
+        f"[FRCNN] Loaded Detectron2 {prod_config.FASTER_RCNN_CONFIG} | "
+        f"weights={target.name} | classes={num_classes} | device={device} | "
+        f"min_score={prod_config.FASTER_RCNN_MIN_SCORE}"
+    )
+    return {
+        "type": "detectron2",
+        "predictor": predictor,
+        "class_map": class_map,
+        "num_classes": num_classes,
+        "weights": str(target),
+        "device": device,
+    }
 
 
 def _parse_frcnn_detections(data: dict) -> list[dict]:
@@ -93,11 +183,53 @@ def _parse_frcnn_detections(data: dict) -> list[dict]:
     return [d for d in validated if d["confidence"] >= prod_config.FASTER_RCNN_MIN_SCORE]
 
 
+def _run_detectron2_inference(image_path: Path, faster_rcnn_model: dict) -> list[dict]:
+    try:
+        from detectron2.data.detection_utils import read_image
+
+        image = read_image(str(image_path), format="BGR")
+        outputs = faster_rcnn_model["predictor"](image)
+        instances = outputs["instances"].to("cpu")
+    except Exception as exc:
+        logger.warning(f"[FALLBACK] Faster R-CNN inference failed for {image_path} ({exc}); skipping.")
+        return []
+
+    class_map = faster_rcnn_model["class_map"]
+    raw = []
+    rejected_non_acne = 0
+    for class_id, score, box in zip(
+        instances.pred_classes.tolist(),
+        instances.scores.tolist(),
+        instances.pred_boxes.tensor.tolist(),
+    ):
+        canonical = class_map.get(int(class_id))
+        if canonical is None:
+            rejected_non_acne += 1
+            continue
+        x1, y1, x2, y2 = (float(v) for v in box)
+        raw.append({
+            "class": canonical,
+            "confidence": float(score),
+            "x1": x1, "y1": y1, "x2": x2, "y2": y2,
+        })
+
+    if rejected_non_acne:
+        logger.info(f"[FRCNN] Rejected {rejected_non_acne} non-acne detections (class map).")
+
+    validated = voting.validate_detections(raw, "FRCNN(detectron2)")
+    detections = [d for d in validated if d["confidence"] >= prod_config.FASTER_RCNN_MIN_SCORE]
+    logger.info(
+        f"[FRCNN] Detections for {image_path.name}: "
+        f"{len(raw)} mapped -> {len(validated)} valid -> {len(detections)} "
+        f">= {prod_config.FASTER_RCNN_MIN_SCORE}."
+    )
+    return detections
+
+
 def run_faster_rcnn_inference(image_path: Path, faster_rcnn_model, source_name: str | None = None) -> list[dict]:
-    """
-    Placeholder. Returns detections from a JSON.
-    """
-    if faster_rcnn_model is None:
+    """Return Faster R-CNN detections from the JSON fallback or a Detectron2 model."""
+    if not isinstance(faster_rcnn_model, dict):
+        logger.warning("[FRCNN] Model not loaded - skipping Faster R-CNN for this image.")
         return []
 
     if faster_rcnn_model.get("type") == "json":
@@ -109,7 +241,15 @@ def run_faster_rcnn_inference(image_path: Path, faster_rcnn_model, source_name: 
         logger.info(f"[FRCNN-TEST] Serving {len(detections)} detections from JSON for '{effective_name}'")
         return detections
 
-    logger.info(f"[PLACEHOLDER] Faster R-CNN inference skipped for {image_path}")
+    if faster_rcnn_model.get("type") == "detectron2":
+        detections = _run_detectron2_inference(image_path, faster_rcnn_model)
+        logger.info(
+            f"[FRCNN] Serving {len(detections)} detections for "
+            f"'{source_name or image_path.name}'"
+        )
+        return detections
+
+    logger.warning(f"[FRCNN] Unknown model type: {faster_rcnn_model.get('type')!r}; skipping.")
     return []
 
 def map_class_id(canonical_label_map: dict[int, str | None], raw_class_id: int) -> str | None:
@@ -209,6 +349,44 @@ def _save_output_image(
     return dest_path, None
 
 
+def _prepare_face_inference(image_path: Path, face_engine, analysis_id: str):
+    if face_engine is None or cv2 is None:
+        return None
+
+    bgr = cv2.imread(str(image_path))
+    if bgr is None:
+        return {"status": "read_error"}
+
+    pts = face_engine.landmarks(bgr)
+    if pts is None:
+        return {"status": "no_face"}
+
+    masks = face_engine.masks(
+        pts,
+        bgr.shape,
+        include_eyes=prod_config.FACE_EXCLUDE_EYES,
+        include_nostrils=prod_config.FACE_EXCLUDE_NOSTRILS,
+    )
+    x1, y1, x2, y2 = face_engine.crop_bbox(
+        pts, bgr.shape, margin=prod_config.FACE_CROP_MARGIN
+    )
+    if x2 <= x1 or y2 <= y1:
+        return {"status": "bad_crop"}
+
+    crop_dir = prod_config.SESSION_DIR / "face_crops"
+    crop_dir.mkdir(parents=True, exist_ok=True)
+    crop_path = crop_dir / f"{analysis_id}.jpg"
+    if not cv2.imwrite(str(crop_path), bgr[y1:y2, x1:x2]):
+        return {"status": "crop_write_error"}
+
+    return {
+        "status": "ok",
+        "crop_path": crop_path,
+        "offset": (x1, y1),
+        "keep_mask": masks["keep"],
+    }
+
+
 def run_pipeline(analysis_id: str | None = None) -> None:
     """Fetch pending analyses, run model inference, and submit results to DermaAPI."""
     logger.info("Starting the DermaAPI + detection integration pipeline...")
@@ -239,10 +417,28 @@ def run_pipeline(analysis_id: str | None = None) -> None:
             v4_model = _safe_load_yolo_model("YOLO v4.1", prod_config.V4_CLASSIFIER_WEIGHTS)
 
     frcnn_model = load_faster_rcnn_model()
+    if frcnn_model is None:
+        logger.warning("[FRCNN] Faster R-CNN is NOT active in this run (see warnings above); YOLO-only.")
+    else:
+        logger.info(f"[FRCNN] Faster R-CNN active, type={frcnn_model.get('type')}")
 
     if v3_model is None and v4_model is None and default_yolo_model is None and frcnn_model is None:
         logger.error("No detection models are available; aborting pipeline run.")
         return
+
+    face_engine = None
+    if prod_config.FACE_FILTER_ENABLED:
+        if face_regions is not None and cv2 is not None:
+            try:
+                face_engine = face_regions.FaceRegions(
+                    model_path=prod_config.FACE_LANDMARKER_MODEL
+                )
+                atexit.register(face_engine.close)
+                logger.info("Face filtering enabled.")
+            except Exception as exc:
+                logger.warning(f"Face filtering disabled: {exc}")
+        else:
+            logger.warning("Face filtering requested but cv2/mediapipe is unavailable.")
 
     use_tta, use_sahi, use_preprocess = True, False, True
 
@@ -277,19 +473,38 @@ def run_pipeline(analysis_id: str | None = None) -> None:
 
         logger.info(f"Resolved input image: {image_path.resolve()}")
 
+        face_ctx = _prepare_face_inference(image_path, face_engine, current_analysis_id)
+        inference_image_path = image_path
+        if face_ctx:
+            if face_ctx["status"] == "ok":
+                inference_image_path = face_ctx["crop_path"]
+                logger.info(f"Face detected; using crop {inference_image_path.name}.")
+            else:
+                if not prod_config.FACE_FALLBACK_FULL_IMAGE:
+                    logger.error(
+                        f"Face preprocessing failed for analysis {current_analysis_id} "
+                        f"({face_ctx['status']}); marking as failed."
+                    )
+                    api_client.set_analysis_status(current_analysis_id, 3, headers)
+                    continue
+                logger.warning(
+                    f"Face preprocessing failed for analysis {current_analysis_id} "
+                    f"({face_ctx['status']}); using full image."
+                )
+
         # Inference
         try:
             v3_result = v4_result = yolo_result = None
 
             if prod_config.MERGE_MODELS_ENABLED and (v3_model is not None or v4_model is not None):
                 t3 = time.perf_counter()
-                v3_result = _safe_run_yolo("YOLO v3.2", v3_model, image_path,
+                v3_result = _safe_run_yolo("YOLO v3.2", v3_model, inference_image_path,
                                            prod_config.SESSION_DIR / "v3_2", use_preprocess, use_tta, use_sahi,
                                            model_label=_model_label(prod_config.V3_DETECTOR_WEIGHTS))
                 v3_wall = time.perf_counter() - t3
 
                 t4 = time.perf_counter()
-                v4_result = _safe_run_yolo("YOLO v4.1", v4_model, image_path,
+                v4_result = _safe_run_yolo("YOLO v4.1", v4_model, inference_image_path,
                                            prod_config.SESSION_DIR / "v4_1", use_preprocess, use_tta, use_sahi,
                                            model_label=_model_label(prod_config.V4_CLASSIFIER_WEIGHTS))
                 v4_wall = time.perf_counter() - t4
@@ -320,32 +535,91 @@ def run_pipeline(analysis_id: str | None = None) -> None:
                         and float(d.get("confidence", 0.0)) > prod_config.V4_BOOST_MIN_CONF]}
                 elif default_yolo_model is not None:
                     logger.warning("[FALLBACK] Both v3.2 and v4.1 returned no result; running default YOLO model.")
-                    yolo_result = _safe_run_yolo("default YOLO", default_yolo_model, image_path,
+                    yolo_result = _safe_run_yolo("default YOLO", default_yolo_model, inference_image_path,
                                                  prod_config.SESSION_DIR / "default_yolo",
                                                  use_preprocess, use_tta, use_sahi)
             else:
                 active_single = default_yolo_model or v3_model or v4_model
-                yolo_result = _safe_run_yolo("YOLO", active_single, image_path, prod_config.SESSION_DIR,
+                yolo_result = _safe_run_yolo("YOLO", active_single, inference_image_path, prod_config.SESSION_DIR,
                                              use_preprocess, use_tta, use_sahi)
 
-            # Faster R-CNN + voting
-            logger.info(f"Resolved input image: {image_path.resolve()}")
+            if face_ctx and face_ctx.get("status") == "ok" and yolo_result is not None:
+                raw_count = len(yolo_result.get("detections") or [])
+                dx, dy = face_ctx["offset"]
+                mapped = face_regions.offset_detections(
+                    yolo_result.get("detections") or [], dx, dy
+                )
+                yolo_result["detections"] = face_regions.filter_detections_by_mask(
+                    mapped,
+                    face_ctx["keep_mask"],
+                    bbox_format="xywh",
+                    min_inside=prod_config.FACE_MIN_INSIDE_RATIO,
+                )
+                logger.info(
+                    f"Face filter: YOLO {raw_count} -> "
+                    f"{len(yolo_result['detections'])} detections."
+                )
 
+            # Faster R-CNN + voting
             original_name = Path(str(image_url)).name
+
+            #Detectron2 działa na cropie twarzy (tak jak YOLO), a wynik
+            # przesuwamy o offset cropa. JSON (tryb testowy) dotyczy oryginalnego
+            # zdjęcia, więc go nie przesuwamy.
+            frcnn_on_crop = bool(
+                face_ctx and face_ctx.get("status") == "ok"
+                and isinstance(frcnn_model, dict)
+                and frcnn_model.get("type") == "detectron2"
+            )
+            frcnn_input_path = inference_image_path if frcnn_on_crop else image_path
+            logger.info(f"[FRCNN] Input image: {frcnn_input_path.name} (crop={frcnn_on_crop})")
+
             frcnn_detections = run_faster_rcnn_inference(
-                image_path=image_path, faster_rcnn_model=frcnn_model,
+                image_path=frcnn_input_path, faster_rcnn_model=frcnn_model,
                 source_name=original_name,
             )
+            if frcnn_on_crop:
+                dx, dy = face_ctx["offset"]
+                frcnn_detections = face_regions.offset_detections(
+                    frcnn_detections or [], dx, dy
+                )
+
+            if face_ctx and face_ctx.get("status") == "ok":
+                raw_count = len(frcnn_detections or [])
+                frcnn_detections = face_regions.filter_detections_by_mask(
+                    frcnn_detections or [],
+                    face_ctx["keep_mask"],
+                    bbox_format="xywh",
+                    min_inside=prod_config.FACE_MIN_INSIDE_RATIO,
+                )
+                logger.info(
+                    f"Face filter: Faster R-CNN {raw_count} -> "
+                    f"{len(frcnn_detections)} detections."
+                )
 
             if yolo_result is None:
                 logger.warning("[FALLBACK] YOLO produced no result; falling back to Faster R-CNN detections if available.")
                 yolo_result = {"score": 0.0, "tta_applied": use_tta, "sahi_applied": use_sahi,
                                "image": {"output": str(image_path)}, "detections": []}
 
-            final_detections = voting.vote_model_detections(
-                yolo_detections=list(yolo_result.get("detections") or []),
-                faster_rcnn_detections=frcnn_detections,
-            )
+            if prod_config.VOTING_MODE == "union":
+                logger.info("[VOTING2] Union mode: concatenating YOLO + Faster R-CNN detections.")
+                final_detections = voting2.combine_model_detections(
+                    yolo_detections=list(yolo_result.get("detections") or []),
+                    faster_rcnn_detections=frcnn_detections,
+                )
+            else:
+                final_detections = voting.vote_model_detections(
+                    yolo_detections=list(yolo_result.get("detections") or []),
+                    faster_rcnn_detections=frcnn_detections,
+                )
+            if face_ctx and face_ctx.get("status") == "ok":
+                final_detections = face_regions.filter_detections_by_mask(
+                    final_detections,
+                    face_ctx["keep_mask"],
+                    bbox_format="xywh",
+                    min_inside=prod_config.FACE_MIN_INSIDE_RATIO,
+                )
             yolo_result["detections"] = final_detections
             logger.success("Model inference completed.")
         except Exception as exc:
@@ -417,5 +691,14 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--analysis-id", required=False, default=None,
                         help="ID analizy do przetworzenia")
+    parser.add_argument("--insecure", action="store_true",
+                        help="Wyłącz weryfikację certyfikatu TLS API")
+    parser.add_argument("--voting-mode", choices=("vote", "union"), default=None,
+                        help="Sposób łączenia detekcji: vote (IoU) lub union (dodanie wyników)")
     args = parser.parse_args()
+    if args.insecure:
+        prod_config.API_SSL_VERIFY = False
+    if args.voting_mode:
+        prod_config.VOTING_MODE = args.voting_mode
+        logger.info(f"[VOTING] Mode overridden from CLI: {prod_config.VOTING_MODE}")
     run_pipeline(args.analysis_id)

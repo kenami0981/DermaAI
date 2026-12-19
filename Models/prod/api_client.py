@@ -1,4 +1,4 @@
-"""
+﻿"""
 HTTP communication with DermaAPI: fetch analyses, resolve images, submit results.
 """
 
@@ -11,6 +11,10 @@ from loguru import logger
 
 import prod_config
 
+if not prod_config.API_SSL_VERIFY:
+    import urllib3
+    urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
+
 def build_headers() -> dict:
     headers = {"Accept": "application/json"}
     if prod_config.API_KEY:
@@ -21,7 +25,7 @@ def build_headers() -> dict:
 def fetch_pending_analyses(headers: dict, analysis_id: str | None = None) -> list[dict]:
     url = f"{prod_config.BASE_URL}/api/SkinAnalysis"
     logger.info(f"Fetching skin analyses from GET {url}...")
-    response = requests.get(url, headers=headers, timeout=30)
+    response = requests.get(url, headers=headers, timeout=30, verify=prod_config.API_SSL_VERIFY)
     logger.info(f"GET /api/SkinAnalysis status: {response.status_code}")
     response.raise_for_status()
 
@@ -52,7 +56,7 @@ def fetch_and_display_analysis(analysis_id: str, headers: dict, fallback_record:
     url = f"{prod_config.BASE_URL}/api/SkinAnalysis/{analysis_id}"
     logger.info(f"Fetching analysis details from GET {url}...")
     try:
-        response = requests.get(url, headers=headers, timeout=30)
+        response = requests.get(url, headers=headers, timeout=30, verify=prod_config.API_SSL_VERIFY)
         response.raise_for_status()
         details = response.json()
 
@@ -107,7 +111,7 @@ def resolve_image_path(image_url: str, analysis_id: str, headers: dict) -> Path 
     for download_url in dict.fromkeys(candidates):
         logger.info(f"Trying image download from {download_url}...")
         try:
-            response = requests.get(download_url, headers=headers, timeout=30)
+            response = requests.get(download_url, headers=headers, timeout=30, verify=prod_config.API_SSL_VERIFY)
             if response.ok and response.content:
                 downloaded_file.write_bytes(response.content)
                 logger.info(f"Downloaded image to {downloaded_file.resolve()}")
@@ -133,20 +137,20 @@ def submit_result(analysis_id: str, request_payload: dict, headers: dict) -> req
 
     logger.info(f"Submitting AnalysisResult using {method} {target_url}")
     return requests.request(method, target_url, headers=json_headers,
-                            json=request_payload, timeout=30)
+                            json=request_payload, timeout=30, verify=prod_config.API_SSL_VERIFY)
 
 
 def set_analysis_status(analysis_id: str, status: int, headers: dict) -> None:
     """Update SkinAnalysis status via existing PUT /api/SkinAnalysis/{id}."""
     url = f"{prod_config.BASE_URL}/api/SkinAnalysis/{analysis_id}"
     try:
-        response = requests.get(url, headers=headers, timeout=30)
+        response = requests.get(url, headers=headers, timeout=30, verify=prod_config.API_SSL_VERIFY)
         response.raise_for_status()
         data = response.json()
         data["id"] = analysis_id
         data["status"] = status  # 0=Pending, 1=Processing, 2=Completed, 3=Failed
         response = requests.put(url, headers={**headers, "Content-Type": "application/json"},
-                                json=data, timeout=30)
+                                json=data, timeout=30, verify=prod_config.API_SSL_VERIFY)
         response.raise_for_status()
         logger.info(f"Status of analysis {analysis_id} set to {status}.")
     except (requests.RequestException, ValueError) as exc:
@@ -156,7 +160,7 @@ def set_analysis_status(analysis_id: str, status: int, headers: dict) -> None:
 def delete_result(result_id: str, headers: dict) -> bool:
     try:
         response = requests.delete(
-            f"{prod_config.BASE_URL}/api/AnalysisResult/{result_id}", headers=headers, timeout=30)
+            f"{prod_config.BASE_URL}/api/AnalysisResult/{result_id}", headers=headers, timeout=30, verify=prod_config.API_SSL_VERIFY)
         response.raise_for_status()
         return True
     except requests.RequestException as exc:
