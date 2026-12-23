@@ -4,6 +4,11 @@ namespace Derma.Application.CosmeticUsage
 {
     public class CosmeticUsageValidator : AbstractValidator<Derma.Domain.CosmeticUsage>
     {
+        private static readonly string[] AllowedFrequencies =
+        {
+            "Daily", "TwiceDaily", "EveryOtherDay", "EveryThreeDays",
+            "Weekly", "Biweekly", "Monthly", "AsNeeded"
+        };
         public CosmeticUsageValidator()
         {
             RuleFor(x => x.productName)
@@ -23,7 +28,8 @@ namespace Derma.Application.CosmeticUsage
                 .WithMessage("Data zakończenia nie może być wcześniejsza niż data rozpoczęcia.");
 
             RuleFor(x => x.frequency)
-                .MaximumLength(200).WithMessage("Częstotliwość może mieć maksymalnie 200 znaków.");
+                .Must(f => f == null || AllowedFrequencies.Contains(f))
+                .WithMessage("Nieprawidłowa częstotliwość.");
 
             RuleFor(x => x.notes)
                 .MaximumLength(1000).WithMessage("Notatka może mieć maksymalnie 1000 znaków.");
