@@ -124,3 +124,10 @@
     border-radius: 6px;
     font-size: 13px;
 }
+.details-delete-button:hover {
+    background-color: #bb2d3b;
+}
+
+.details-delete-button:active {
+    background-color: #a52834;
+}

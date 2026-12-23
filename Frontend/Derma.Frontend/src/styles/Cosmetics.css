@@ -1,0 +1,231 @@
+.cosmetics-page {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 340px;
+    gap: 24px;
+    max-width: 1280px;
+    margin: 0 auto;
+    padding: 24px 20px 56px;
+    align-items: start;
+}
+
+.cosmetics-calendar-col,
+.cosmetics-side-col {
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+}
+
+.cosmetics-card {
+    padding: 20px 24px;
+    background: white;
+    border-radius: 16px;
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
+}
+
+.cosmetics-card h3 {
+    margin: 0 0 16px;
+    color: #368b78;
+    font-size: 18px;
+}
+
+.cosmetics-muted {
+    color: #888;
+    font-size: 14px;
+}
+
+.cosmetics-card textarea,
+.cosmetics-card select {
+    padding: 12px;
+    border: 1px solid #ddd;
+    border-radius: 8px;
+    font-size: 15px;
+    font-family: inherit;
+    outline: none;
+    background: white;
+}
+
+.cosmetics-card textarea:focus,
+.cosmetics-card select:focus {
+    border-color: #368b78;
+}
+
+.cosmetics-card textarea {
+    resize: vertical;
+}
+
+
+.cal-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 16px;
+}
+
+.cal-header h2 {
+    margin: 0;
+    color: #368b78;
+    font-size: 22px;
+}
+
+.cal-nav {
+    width: 36px;
+    height: 36px;
+    background: #e6f2ef;
+    color: #368b78;
+    border: none;
+    border-radius: 8px;
+    font-size: 20px;
+    cursor: pointer;
+}
+
+.cal-nav:hover {
+    background: #d3e9e3;
+}
+
+.cal-grid {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 6px;
+}
+
+.cal-weekday {
+    padding: 4px 0;
+    color: #777;
+    font-size: 13px;
+    font-weight: 600;
+    text-align: center;
+}
+
+.cal-cell {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-height: 92px;
+    padding: 6px;
+    background: #fafcfb;
+    border: 1px solid #e5ece9;
+    border-radius: 8px;
+    text-align: left;
+    font-family: inherit;
+    cursor: pointer;
+}
+
+.cal-cell.empty {
+    background: transparent;
+    border: none;
+    cursor: default;
+}
+
+.cal-cell:not(.empty):hover {
+    border-color: #368b78;
+}
+
+.cal-cell.today .cal-day-number {
+    background: #368b78;
+    color: white;
+}
+
+.cal-cell.selected {
+    border: 2px solid #368b78;
+    background: #f1f8f6;
+}
+
+.cal-day-number {
+    align-self: flex-start;
+    min-width: 22px;
+    padding: 1px 6px;
+    border-radius: 999px;
+    color: #444;
+    font-size: 13px;
+    text-align: center;
+}
+
+.cal-chips {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+
+.cal-chip {
+    overflow: hidden;
+    padding: 1px 6px;
+    color: white;
+    border-radius: 4px;
+    font-size: 11px;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+.cal-more {
+    color: #777;
+    font-size: 11px;
+}
+
+.day-list,
+.product-list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.day-list li,
+.product-list li {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 8px 0;
+    border-bottom: 1px solid #f0f0f0;
+}
+
+.day-list li:last-child,
+.product-list li:last-child {
+    border-bottom: none;
+}
+
+.day-list p {
+    margin: 4px 0 0;
+}
+
+.dot {
+    flex-shrink: 0;
+    width: 12px;
+    height: 12px;
+    margin-top: 5px;
+    border-radius: 50%;
+}
+
+.product-info {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.delete-btn {
+    background: none;
+    border: none;
+    color: #aaa;
+    font-size: 16px;
+    cursor: pointer;
+}
+
+.delete-btn:hover {
+    color: #d32f2f;
+}
+
+@media (max-width: 960px) {
+    .cosmetics-page {
+        grid-template-columns: 1fr;
+    }
+
+    .cal-cell {
+        min-height: 64px;
+    }
+
+    .cal-chip {
+        font-size: 0;
+        height: 6px;
+        padding: 0;
+    }
+}

@@ -22,6 +22,7 @@ export function Navbar() {
           <>
             <NavLink to="/analysis">Analizy</NavLink>
             <NavLink to="/create-analysis">Dodaj analizę</NavLink>
+            <NavLink to="/cosmetics">Dodaj kosmetyk</NavLink>
           </>
         )}
       </div>
