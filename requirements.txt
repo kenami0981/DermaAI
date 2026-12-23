@@ -1,0 +1,38 @@
+# Wymagany Python 3.12.x.
+# Backend wymaga .NET 8 SDK, frontend Node.js + npm (Frontend/Derma.Frontend/package.json).
+#
+# Instalacja:
+#   python -m pip install --upgrade pip
+#   pip install -r requirements.txt
+#
+# Detectron2 nie jest dostępny na PyPI. Po instalacji pakietów poniżej:
+#   pip install --no-build-isolation "git+https://github.com/facebookresearch/detectron2.git"
+# Na Windows wymaga Visual Studio Build Tools z workload C++.
+#
+# Uwaga: wersje torch/torchvision poniżej są dla CPU.
+# Dla GPU zainstaluj odpowiednie wheels z https://pytorch.org/get-started/locally/.
+
+--extra-index-url https://download.pytorch.org/whl/cpu
+
+torch==2.13.0+cpu
+torchvision==0.28.0+cpu
+numpy==2.5.4
+opencv-python==5.1.0.95
+pillow==13.0.0
+matplotlib==3.11.2
+mediapipe==1.3.0
+requests==2.34.2
+loguru==0.8.0
+python-dotenv==1.2.4
+ultralytics==8.4.239
+sahi==0.14.2
+PyYAML==6.0.4
+scipy==1.18.1
+openpyxl==3.1.5
+tqdm==4.70.1
+setuptools==78.1.0
+pandas==3.1.2
+seaborn==0.13.2
+imagehash==5.0.3
+pybktree==1.1
+ipython==9.19.1
