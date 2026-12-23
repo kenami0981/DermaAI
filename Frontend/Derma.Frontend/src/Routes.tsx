@@ -6,7 +6,7 @@ import { LoginPage } from "./pages/Login";
 import { AnalysisList } from "./pages/AnalysisList";
 import { AnalysisDetails } from "./pages/AnalysisDetails";
 import { AnalysisCreate } from "./pages/AnalysisCreate";
-
+import { Cosmetics } from "./pages/Cosmetics";
 import { ProtectedRoute } from "./components/ProtectedRoute";
 
 export const routes: RouteObject[] = [
@@ -22,7 +22,7 @@ export const routes: RouteObject[] = [
             {
                 element: <ProtectedRoute />,
                 children: [
-                     
+                     { path: "cosmetics", element: <Cosmetics /> },
                     { path: "analysis", element: <AnalysisList /> },
                     { path: "analysis/:id", element: <AnalysisDetails /> },
                     { path: "create-analysis", element: <AnalysisCreate /> },

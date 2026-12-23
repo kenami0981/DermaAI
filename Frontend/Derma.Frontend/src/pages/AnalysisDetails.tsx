@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useParams, useNavigate } from "react-router-dom";
 import api from "../services/api";
 import { type SkinAnalysis, AnalysisStatus, Tag } from "../dto/analysis";
 import { ProtectedImage } from "../components/ProtectedImage";
@@ -25,7 +25,22 @@ export const AnalysisDetails = () => {
     const [analysis, setAnalysis] = useState<SkinAnalysis | null>(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
+    const navigate = useNavigate();
 
+    const deleteAnalysis = async () => {
+        if (!window.confirm("Czy na pewno chcesz usunąć analizę?")) return;
+
+        try {
+            await api.delete(`/SkinAnalysis/${id}`);
+            navigate("/analysis");
+        } catch (err: any) {
+            setError(
+                err.response?.status === 404
+                    ? "Nie znaleziono analizy."
+                    : "Nie udało się usunąć analizy."
+            );
+        }
+    };
     const load = useCallback(async () => {
         try {
             const response = await api.get<SkinAnalysis>(`/SkinAnalysis/${id}`);
@@ -155,6 +170,10 @@ export const AnalysisDetails = () => {
                     </div>
                 )}
             </div>
+            <button className="details-delete-button"
+                onClick={deleteAnalysis}>
+                Usuń analizę
+            </button>
         </div>
     );
 };
