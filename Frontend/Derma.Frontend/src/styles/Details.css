@@ -124,10 +124,18 @@
     border-radius: 6px;
     font-size: 13px;
 }
+.details-delete-button {
+    background-color: #d85b67;
+    color: white;
+    border: none;
+    border-radius: 8px;
+    padding: 15px 40px;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background-color 0.2s ease;
+}
 .details-delete-button:hover {
-    background-color: #bb2d3b;
+    background-color: #a74b54;
 }
 
-.details-delete-button:active {
-    background-color: #a52834;
-}
