@@ -11,6 +11,8 @@
     <PackageReference Include="MediatR" Version="14.1.0" />
     <PackageReference Include="Microsoft.AspNetCore.Http.Abstractions" Version="2.3.14" />
     <PackageReference Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" Version="10.0.16" />
+    <PackageReference Include="Microsoft.AspNetCore.SignalR" Version="1.2.15" />
+    <PackageReference Include="Microsoft.AspNetCore.WebUtilities" Version="10.0.16" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="10.0.16" />
     <PackageReference Include="SQLitePCLRaw.lib.e_sqlite3" Version="3.53.3" />
   </ItemGroup>
@@ -19,5 +21,8 @@
     <ProjectReference Include="..\Derma.Domain\Derma.Domain.csproj" />
     <ProjectReference Include="..\Derma.Infrastructure\Derma.Infrastructure.csproj" />
   </ItemGroup>
+  <ItemGroup>
+  <FrameworkReference Include="Microsoft.AspNetCore.App" />
+</ItemGroup>
 
 </Project>

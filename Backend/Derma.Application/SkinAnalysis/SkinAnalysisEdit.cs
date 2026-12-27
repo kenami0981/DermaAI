@@ -1,6 +1,8 @@
-﻿using Derma.Domain;
+﻿using Derma.Application.Core;
+using Derma.Domain;
 using Derma.Infrastructure;
 using MediatR;
+using Microsoft.AspNetCore.SignalR;
 using Microsoft.EntityFrameworkCore;
 using System;
 using System.Collections.Generic;
@@ -20,10 +22,12 @@ namespace Derma.Application.SkinAnalysis
         }
         public class Handler : IRequestHandler<Command, bool>
         {
+            private readonly IHubContext<AnalysisHub> _hub;
             private readonly DataContext _context;
-            public Handler(DataContext context)
+            public Handler(DataContext context, IHubContext<AnalysisHub> hub)
             {
                 _context = context;
+                _hub = hub;
             }
             public async Task<bool> Handle(Command request, CancellationToken cancellationToken)
             {
@@ -39,7 +43,10 @@ namespace Derma.Application.SkinAnalysis
 
                 analysis.notes = request.SkinAnalysis.notes;
                 analysis.uploadDate = request.SkinAnalysis.uploadDate;
-                analysis.Status = request.SkinAnalysis.Status;
+                var oldStatus = analysis.Status;
+                if (request.IsAdmin)  
+                    analysis.Status = request.SkinAnalysis.Status;
+
                 
                 var wanted = request.SkinAnalysis.Tags.Select(t => t.Tag).Distinct().ToList();
 
@@ -51,7 +58,17 @@ namespace Derma.Application.SkinAnalysis
                     analysis.Tags.Add(new SkinAnalysisTag { Id = Guid.NewGuid(), Tag = tag });
 
                 await _context.SaveChangesAsync(cancellationToken);
+
+                if (analysis.Status != oldStatus)
+                {
+                    await _hub.Clients.User(analysis.userId.ToString())
+                        .SendAsync("AnalysisUpdated",
+                            new { analysisId = analysis.Id, status = (int)analysis.Status },
+                            cancellationToken);
+                }
+
                 return true;
+                
             }
         }
     }

@@ -4,6 +4,7 @@ import api from "../services/api";
 import { type SkinAnalysis, AnalysisStatus, Tag } from "../dto/analysis";
 import { ProtectedImage } from "../components/ProtectedImage";
 import "../styles/Details.css";
+import * as signalR from "@microsoft/signalr";
 
 const statusLabels: Record<AnalysisStatus, string> = {
     [AnalysisStatus.Pending]: "Oczekuje",
@@ -61,16 +62,31 @@ export const AnalysisDetails = () => {
         load();
     }, [load]);
 
-    //chwilowo będzie pending TODO: SignalR
+    //SignalR
+    useEffect(() => {
+    const conn = new signalR.HubConnectionBuilder()
+        .withUrl("https://localhost:7173/hubs/analysis", {
+            accessTokenFactory: () => localStorage.getItem("token") ?? "",
+        })
+        .withAutomaticReconnect()
+        .build();
+
+    conn.on("AnalysisUpdated", (u: { analysisId: string; status: number }) => {
+        if (u.analysisId === id) load();
+    });
+
+    conn.start().catch((err) => console.error("SignalR:", err));
+
+    return () => {
+        conn.off("AnalysisUpdated");
+        conn.stop();
+    };
+}, [id, load]);
     const inProgress =
         analysis?.status === AnalysisStatus.Pending ||
         analysis?.status === AnalysisStatus.Processing;
 
-    useEffect(() => {
-        if (!inProgress) return;
-        const timer = setInterval(load, 3000);
-        return () => clearInterval(timer);
-    }, [inProgress, load]);
+    
 
     if (loading) return <p className="details-message">Ładowanie...</p>;
 
