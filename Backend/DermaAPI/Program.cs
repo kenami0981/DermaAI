@@ -1,30 +1,32 @@
+using Derma.API.Services;
+using Derma.Application.Core;
 using Derma.Application.CosmeticUsage;
 using Derma.Application.SkinAnalysis;
+using Derma.Domain;
 using Derma.Infrastructure;
-using Derma.Application.Core;
 using FluentValidation;
 using MediatR;
-using Derma.API.Services;
-using Microsoft.AspNetCore.Http.HttpResults;
-using Microsoft.EntityFrameworkCore;
-using System.Collections.Generic;
-using Microsoft.AspNetCore.Authentication.JwtBearer;
-using Microsoft.IdentityModel.Tokens;
-using System.Text;
-using Derma.Domain;
-using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Http.HttpResults;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.IdentityModel.Tokens;
+using System.Collections.Generic;
+using System.Text;
 
 var builder = WebApplication.CreateBuilder(args);
 
 // Add services to the container.
 
 builder.Services.AddControllers();
+
+//CORS
 builder.Services.AddCors(opt =>
 {
     opt.AddPolicy("CorsPolicy", policy =>
     {
-        policy.AllowAnyHeader().AllowAnyMethod().WithOrigins("http://127.0.0.1:5173");
+        policy.AllowAnyHeader().AllowAnyMethod().WithOrigins("http://127.0.0.1:5173", "http://localhost:5173").AllowCredentials();
     });
 });
 builder.Services.AddMediatR(cfg =>
@@ -70,7 +72,22 @@ builder.Services.AddAuthentication(cfg => {
         ValidateAudience = false,
         ClockSkew = TimeSpan.Zero
     };
+    //Odczytanie tokenu z zapytania do SignalR
+    x.Events = new JwtBearerEvents
+    {
+        OnMessageReceived = context =>
+        {
+            var token = context.Request.Query["access_token"];
+            if (!string.IsNullOrEmpty(token) &&
+                context.HttpContext.Request.Path.StartsWithSegments("/hubs/analysis"))
+                context.Token = token;
+            return Task.CompletedTask;
+        }
+    };
 }).AddScheme<AuthenticationSchemeOptions, ApiKeyAuthHandler>("ApiKey", null);
+
+
+builder.Services.AddSignalR();
 var app = builder.Build();
 app.Use(async (ctx, next) =>
 {
@@ -98,6 +115,8 @@ app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapControllers();
+//Komunikacja obustronna SignalR
+app.MapHub<AnalysisHub>("/hubs/analysis");
 using var scope = app.Services.CreateScope();
 var services = scope.ServiceProvider;
 try
