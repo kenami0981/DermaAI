@@ -28,7 +28,7 @@ namespace Derma.Application.AnalysisResult
 
                 if (!request.IsAdmin)
                     query = query.Where(r => _context.SkinAnalysis
-                        .Any(a => a.Id == r.skinAnalysisId && a.userId == request.UserId));
+                        .Any(a => a.Id == r.SkinAnalysisId && a.UserId == request.UserId));
 
                 return await query.FirstOrDefaultAsync(cancellationToken);
             }

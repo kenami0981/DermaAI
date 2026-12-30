@@ -36,13 +36,13 @@ namespace Derma.Application.SkinAnalysis
                     .Where(a => a.Id == request.SkinAnalysis.Id);
 
                 if (!request.IsAdmin)
-                    query = query.Where(a => a.userId == request.UserId);
+                    query = query.Where(a => a.UserId == request.UserId);
 
                 var analysis = await query.FirstOrDefaultAsync(cancellationToken);
                 if (analysis == null) return false;
 
-                analysis.notes = request.SkinAnalysis.notes;
-                analysis.uploadDate = request.SkinAnalysis.uploadDate;
+                analysis.Notes = request.SkinAnalysis.Notes;
+                analysis.UploadDate = request.SkinAnalysis.UploadDate;
                 var oldStatus = analysis.Status;
                 if (request.IsAdmin)  
                     analysis.Status = request.SkinAnalysis.Status;
@@ -61,7 +61,7 @@ namespace Derma.Application.SkinAnalysis
 
                 if (analysis.Status != oldStatus)
                 {
-                    await _hub.Clients.User(analysis.userId.ToString())
+                    await _hub.Clients.User(analysis.UserId.ToString())
                         .SendAsync("AnalysisUpdated",
                             new { analysisId = analysis.Id, status = (int)analysis.Status },
                             cancellationToken);

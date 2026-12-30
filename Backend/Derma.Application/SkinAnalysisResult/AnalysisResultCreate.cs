@@ -32,7 +32,7 @@ namespace Derma.Application.AnalysisResult
                 var result = request.AnalysisResult;
 
                 var analysis = await _context.SkinAnalysis
-                    .FindAsync(new object[] { result.skinAnalysisId }, cancellationToken);
+                    .FindAsync(new object[] { result.SkinAnalysisId }, cancellationToken);
 
                 if (analysis == null)
                     throw new FluentValidation.ValidationException(new[]
@@ -45,7 +45,7 @@ namespace Derma.Application.AnalysisResult
                 analysis.Status = Derma.Domain.AnalysisStatus.Completed;
                 await _context.SaveChangesAsync(cancellationToken);
 
-                await _hub.Clients.User(analysis.userId.ToString())
+                await _hub.Clients.User(analysis.UserId.ToString())
                     .SendAsync("AnalysisUpdated",
                         new { analysisId = analysis.Id, status = (int)Derma.Domain.AnalysisStatus.Completed },
                         cancellationToken);

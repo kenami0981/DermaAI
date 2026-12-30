@@ -20,10 +20,10 @@ namespace Derma.Domain
     public class SkinAnalysis
     {
         public Guid Id { get; set; }
-        public Guid userId { get; set; }
-        public string? notes { get; set; }
-        public string imageUrl {  get; set; }
-        public DateTime uploadDate { get; set; }
+        public Guid UserId { get; set; }
+        public string? Notes { get; set; }
+        public string ImageUrl {  get; set; }
+        public DateTime UploadDate { get; set; }
         public AnalysisStatus Status { get; set; }
         public ICollection<SkinAnalysisTag> Tags { get; set; } = new List<SkinAnalysisTag>();
         public AnalysisResult? Result { get; set; }

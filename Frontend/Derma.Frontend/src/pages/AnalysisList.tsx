@@ -47,7 +47,9 @@ const tagLabels: Record<Tag, string> = {
 
     return (
         <div style={styles.grid}>
-            {analyses.map((a) => (
+            {[...analyses]
+    .sort((a, b) => b.uploadDate.localeCompare(a.uploadDate))
+    .map((a) => (
                 <div key={a.id} style={styles.card} onClick={() => navigate(`/analysis/${a.id}`)}>
                     <div style={styles.header}>
                         <strong>{new Date(a.uploadDate).toLocaleDateString("pl-PL")}</strong>
@@ -93,8 +95,16 @@ const styles: Record<string, React.CSSProperties> = {
         boxShadow: "0 2px 6px rgba(0,0,0,0.06)",
         cursor: "pointer"
     },
-    header: { display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "8px" },
-    badge: { fontSize: "12px", padding: "2px 8px", borderRadius: "999px", background: "#eef" },
+    header: { 
+        display: "flex", 
+        justifyContent: "space-between", 
+        alignItems: "center", 
+        marginBottom: "8px" },
+    badge: { 
+        fontSize: "12px", 
+        padding: "2px 8px", 
+        borderRadius: "999px", 
+        background: "#eef" },
     result: { margin: "8px 0" },
     muted: { color: "#888" },
     notes: { fontStyle: "italic", color: "#555" },

@@ -15,7 +15,7 @@ namespace Derma.Infrastructure.Migrations
         protected override void BuildModel(ModelBuilder modelBuilder)
         {
 #pragma warning disable 612, 618
-            modelBuilder.HasAnnotation("ProductVersion", "9.0.10");
+            modelBuilder.HasAnnotation("ProductVersion", "10.0.16");
 
             modelBuilder.Entity("Derma.Domain.AnalysisResult", b =>
                 {
@@ -23,27 +23,27 @@ namespace Derma.Infrastructure.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("TEXT");
 
-                    b.Property<int>("acneCount")
+                    b.Property<int>("AcneCount")
                         .HasColumnType("INTEGER");
 
-                    b.Property<double>("acneScore")
+                    b.Property<double>("AcneScore")
                         .HasColumnType("REAL");
 
-                    b.Property<string>("outputImageUrl")
+                    b.Property<string>("OutputImageUrl")
                         .HasColumnType("TEXT");
+
+                    b.Property<Guid>("SkinAnalysisId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool?>("TtaApplied")
+                        .HasColumnType("INTEGER");
 
                     b.Property<bool?>("sahi_applied")
                         .HasColumnType("INTEGER");
 
-                    b.Property<Guid>("skinAnalysisId")
-                        .HasColumnType("TEXT");
-
-                    b.Property<bool?>("tta_applied")
-                        .HasColumnType("INTEGER");
-
                     b.HasKey("Id");
 
-                    b.HasIndex("skinAnalysisId")
+                    b.HasIndex("SkinAnalysisId")
                         .IsUnique();
 
                     b.ToTable("AnalysisResult");
@@ -120,31 +120,31 @@ namespace Derma.Infrastructure.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("TEXT");
 
-                    b.Property<int>("category")
+                    b.Property<int>("Category")
                         .HasColumnType("INTEGER");
 
-                    b.Property<DateTime?>("endDate")
+                    b.Property<DateTime?>("EndDate")
                         .HasColumnType("TEXT");
 
-                    b.Property<string>("frequency")
+                    b.Property<string>("Frequency")
                         .HasColumnType("TEXT");
 
-                    b.Property<string>("notes")
+                    b.Property<string>("Notes")
                         .HasColumnType("TEXT");
 
-                    b.Property<string>("productName")
+                    b.Property<string>("ProductName")
                         .IsRequired()
                         .HasColumnType("TEXT");
 
-                    b.Property<DateTime>("startDate")
+                    b.Property<DateTime>("StartDate")
                         .HasColumnType("TEXT");
 
-                    b.Property<Guid>("userId")
+                    b.Property<Guid>("UserId")
                         .HasColumnType("TEXT");
 
                     b.HasKey("Id");
 
-                    b.HasIndex("userId");
+                    b.HasIndex("UserId");
 
                     b.ToTable("CosmeticUsage");
                 });
@@ -158,15 +158,15 @@ namespace Derma.Infrastructure.Migrations
                     b.Property<Guid>("AnalysisResultId")
                         .HasColumnType("TEXT");
 
-                    b.PrimitiveCollection<string>("bbox")
+                    b.PrimitiveCollection<string>("Bbox")
                         .IsRequired()
                         .HasColumnType("TEXT");
 
-                    b.Property<string>("className")
+                    b.Property<string>("ClassName")
                         .IsRequired()
                         .HasColumnType("TEXT");
 
-                    b.Property<double>("confidence")
+                    b.Property<double>("Confidence")
                         .HasColumnType("REAL");
 
                     b.HasKey("Id");
@@ -182,25 +182,25 @@ namespace Derma.Infrastructure.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("TEXT");
 
-                    b.Property<int>("Status")
-                        .HasColumnType("INTEGER");
-
-                    b.Property<string>("imageUrl")
+                    b.Property<string>("ImageUrl")
                         .IsRequired()
                         .HasColumnType("TEXT");
 
-                    b.Property<string>("notes")
+                    b.Property<string>("Notes")
                         .HasColumnType("TEXT");
 
-                    b.Property<DateTime>("uploadDate")
+                    b.Property<int>("Status")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("UploadDate")
                         .HasColumnType("TEXT");
 
-                    b.Property<Guid>("userId")
+                    b.Property<Guid>("UserId")
                         .HasColumnType("TEXT");
 
                     b.HasKey("Id");
 
-                    b.HasIndex("userId");
+                    b.HasIndex("UserId");
 
                     b.ToTable("SkinAnalysis");
                 });
@@ -356,7 +356,7 @@ namespace Derma.Infrastructure.Migrations
                 {
                     b.HasOne("Derma.Domain.SkinAnalysis", null)
                         .WithOne("Result")
-                        .HasForeignKey("Derma.Domain.AnalysisResult", "skinAnalysisId")
+                        .HasForeignKey("Derma.Domain.AnalysisResult", "SkinAnalysisId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
@@ -365,7 +365,7 @@ namespace Derma.Infrastructure.Migrations
                 {
                     b.HasOne("Derma.Domain.AppUser", null)
                         .WithMany()
-                        .HasForeignKey("userId")
+                        .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });
@@ -383,7 +383,7 @@ namespace Derma.Infrastructure.Migrations
                 {
                     b.HasOne("Derma.Domain.AppUser", null)
                         .WithMany()
-                        .HasForeignKey("userId")
+                        .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });

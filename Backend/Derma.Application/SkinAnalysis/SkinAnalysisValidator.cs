@@ -11,10 +11,10 @@ namespace Derma.Application.SkinAnalysis
     {
         public SkinAnalysisValidator()
         {
-            RuleFor(x => x.notes)
+            RuleFor(x => x.Notes)
                 .MaximumLength(1000)
                 .WithMessage("Notatka może mieć maksymalnie 1000 znaków.");
-            RuleFor(x => x.uploadDate)
+            RuleFor(x => x.UploadDate)
                 .NotEmpty()
                 .WithMessage("UploadDate jest wymagana.")
                 .Must(date => date <= DateTime.UtcNow.AddMinutes(5))

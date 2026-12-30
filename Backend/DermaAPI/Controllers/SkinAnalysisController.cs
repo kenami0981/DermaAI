@@ -82,10 +82,10 @@ namespace Derma.API.Controllers
             var skinAnalysis = new Derma.Domain.SkinAnalysis
             {
                 Id = analysisId,
-                userId = Guid.Empty,
-                notes = request.notes,
-                imageUrl = fileName,
-                uploadDate = request.uploadDate,
+                UserId = Guid.Empty,
+                Notes = request.notes,
+                ImageUrl = fileName,
+                UploadDate = request.uploadDate,
                 Status = AnalysisStatus.Pending,
                 Tags = (request.tags ?? new())
                     .Distinct()
@@ -139,11 +139,11 @@ namespace Derma.API.Controllers
         //zdjęcia do pobrania dla użytkownia
         [HttpGet("{id}/image")]
         [Authorize(AuthenticationSchemes = "Bearer,ApiKey")]
-        public Task<IActionResult> GetSkinAnalysisImage(Guid id)=> ShowImage(id, "Uploads", a => a.imageUrl);
+        public Task<IActionResult> GetSkinAnalysisImage(Guid id)=> ShowImage(id, "Uploads", a => a.ImageUrl);
 
         [HttpGet("{id}/output-image")]
         [Authorize(AuthenticationSchemes = "Bearer,ApiKey")]
         public Task<IActionResult> GetSkinAnalysisOutputImage(Guid id)
-            => ShowImage(id, "Outputs", a => a.Result?.outputImageUrl);
+            => ShowImage(id, "Outputs", a => a.Result?.OutputImageUrl);
     }
 }

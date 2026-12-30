@@ -31,7 +31,7 @@ namespace Derma.Application.CosmeticUsage
                 var query = _context.CosmeticUsage.Where(c => c.Id == request.Id);
 
                 if (!request.IsAdmin)
-                    query = query.Where(c => c.userId == request.UserId);
+                    query = query.Where(c => c.UserId == request.UserId);
 
                 var cosmeticUsage = await query.FirstOrDefaultAsync(cancellationToken);
                 if (cosmeticUsage == null) return false;

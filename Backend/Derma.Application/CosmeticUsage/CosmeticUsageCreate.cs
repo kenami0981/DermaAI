@@ -47,7 +47,7 @@ namespace Derma.Application.CosmeticUsage
                     throw new UnauthorizedAccessException("Nieprawidłowy UserId.");
 
                 cosmeticUsage.Id = Guid.NewGuid();
-                cosmeticUsage.userId = id;
+                cosmeticUsage.UserId = id;
 
                 _context.CosmeticUsage.Add(cosmeticUsage);
                 await _context.SaveChangesAsync(cancellationToken);
