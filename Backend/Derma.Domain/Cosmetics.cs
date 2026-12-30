@@ -19,13 +19,13 @@ namespace Derma.Domain
     public class CosmeticUsage
     {
         public Guid Id { get; set; }
-        public Guid userId { get; set; }
-        public required string productName { get; set; }
-        public required Category category { get; set; }
-        public DateTime startDate { get; set; }
-        public DateTime? endDate { get; set; }
-        public string? frequency { get; set; }
-        public string? notes { get; set; }
+        public Guid UserId { get; set; }
+        public required string ProductName { get; set; }
+        public required Category Category { get; set; }
+        public DateTime StartDate { get; set; }
+        public DateTime? EndDate { get; set; }
+        public string? Frequency { get; set; }
+        public string? Notes { get; set; }
     }
     
 

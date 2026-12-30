@@ -139,3 +139,31 @@
     background-color: #a74b54;
 }
 
+.legend-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+    gap: 10px 20px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.legend-list li {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.legend-swatch {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    width: 28px;
+    height: 28px;
+    border: 3px solid;
+    border-radius: 4px;
+    background: white;
+    font-size: 13px;
+    font-weight: 700;
+}

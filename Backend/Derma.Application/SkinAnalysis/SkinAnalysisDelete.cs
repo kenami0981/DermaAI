@@ -32,7 +32,7 @@ namespace Derma.Application.SkinAnalysis
             {
                 var query = _context.SkinAnalysis.Where(a => a.Id == request.Id);
                 if (!request.IsAdmin)
-                    query = query.Where(a => a.userId == request.UserId);
+                    query = query.Where(a => a.UserId == request.UserId);
                 var skinAnalysis = await query.FirstOrDefaultAsync(cancellationToken);
 
                 if (skinAnalysis == null) return false;

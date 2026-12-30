@@ -143,6 +143,47 @@ export const AnalysisDetails = () => {
                     />
                 </div>
             </div>
+            <div className="details-card">
+            <h3>Legenda</h3>
+            <p className="details-muted" style={{ marginBottom: 12 }}>
+                Kolor ramki i numer obok niej oznaczają rodzaj wykrytej zmiany.
+            </p>
+
+            <ul className="legend-list">
+                <li>
+                    <span className="legend-swatch" style={{ borderColor: "#1EBE1E" }}>0</span>
+                    <span><strong>Trądzik (ogólny)</strong> <span className="details-muted">(acne)</span></span>
+                </li>
+
+                <li>
+                    <span className="legend-swatch" style={{ borderColor: "#00BEFF" }}>1</span>
+                    <span><strong>Zaskórnik zamknięty</strong> <span className="details-muted">(closed_comedo)</span></span>
+                </li>
+
+                <li>
+                    
+                    <span className="legend-swatch" style={{ borderColor: "#DC0000" }}>2</span>
+                    <span><strong>Guzek</strong> <span className="details-muted">(nodule)</span></span>
+                </li>
+
+                <li>
+            
+                    <span className="legend-swatch" style={{ borderColor: "#006EF0" }}>3</span>
+                    <span><strong>Zaskórnik otwarty</strong> <span className="details-muted">(open_comedo)</span></span>
+                </li>
+
+                <li>
+                    <span className="legend-swatch" style={{ borderColor: "#AF4BD7" }}>4</span>
+                    <span><strong>Grudka</strong> <span className="details-muted">(papule)</span></span>
+                </li>
+
+                <li>
+                   
+                    <span className="legend-swatch" style={{ borderColor: "#D2D200" }}>5</span>
+                    <span><strong>Krosta</strong> <span className="details-muted">(pustule)</span></span>
+                </li>
+            </ul>
+        </div>
 
             {result && (
                 <div className="details-stats">

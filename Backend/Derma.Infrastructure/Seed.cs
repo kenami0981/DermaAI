@@ -20,13 +20,13 @@ namespace Derma.Infrastructure
             new CosmeticUsage
             {
                 Id = Guid.NewGuid(),
-                userId = userId,
-                productName = "CeraVe Foaming Cleanser",
-                category = Category.Cleanser,
-                startDate = new DateTime(2025, 01, 10),
-                endDate = null,
-                frequency = "Twice daily",
-                notes = "No irritation, skin feels less oily"
+                UserId = userId,
+                ProductName = "CeraVe Foaming Cleanser",
+                Category = Category.Cleanser,
+                StartDate = new DateTime(2025, 01, 10),
+                EndDate = null,
+                Frequency = "Twice daily",
+                Notes = "No irritation, skin feels less oily"
             }
         };
 
@@ -42,10 +42,10 @@ namespace Derma.Infrastructure
             new SkinAnalysis
             {
                 Id = Guid.NewGuid(),
-                userId = userId,
-                imageUrl = "/images",
-                notes = "note",
-                uploadDate = new DateTime(2025, 01, 10)
+                UserId = userId,
+                ImageUrl = "/images",
+                Notes = "note",
+                UploadDate = new DateTime(2025, 01, 10)
             }
         };
 

@@ -28,17 +28,17 @@ namespace Derma.Application.CosmeticUsage
                 var query = _context.CosmeticUsage.Where(c => c.Id == request.CosmeticUsage.Id);
 
                 if (!request.IsAdmin)
-                    query = query.Where(c => c.userId == request.UserId);
+                    query = query.Where(c => c.UserId == request.UserId);
 
                 var cosmeticUsage = await query.FirstOrDefaultAsync(cancellationToken);
                 if (cosmeticUsage == null) return false;
 
-                cosmeticUsage.productName = request.CosmeticUsage.productName;
-                cosmeticUsage.category = request.CosmeticUsage.category;
-                cosmeticUsage.startDate = request.CosmeticUsage.startDate;
-                cosmeticUsage.endDate = request.CosmeticUsage.endDate; 
-                cosmeticUsage.frequency = request.CosmeticUsage.frequency;
-                cosmeticUsage.notes = request.CosmeticUsage.notes;
+                cosmeticUsage.ProductName = request.CosmeticUsage.ProductName;
+                cosmeticUsage.Category = request.CosmeticUsage.Category;
+                cosmeticUsage.StartDate = request.CosmeticUsage.StartDate;
+                cosmeticUsage.EndDate = request.CosmeticUsage.EndDate;
+                cosmeticUsage.Frequency = request.CosmeticUsage.Frequency;
+                cosmeticUsage.Notes = request.CosmeticUsage.Notes;
                
 
                 await _context.SaveChangesAsync(cancellationToken);

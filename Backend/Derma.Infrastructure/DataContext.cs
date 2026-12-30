@@ -30,18 +30,18 @@ namespace Derma.Infrastructure
             modelBuilder.Entity<SkinAnalysis>()
                 .HasOne(a => a.Result)
                 .WithOne()
-                .HasForeignKey<AnalysisResult>(r => r.skinAnalysisId)
+                .HasForeignKey<AnalysisResult>(r => r.SkinAnalysisId)
                 .OnDelete(DeleteBehavior.Cascade);
             //relacja SkinAnalysis  do AppUser
             modelBuilder.Entity<SkinAnalysis>()
                 .HasOne<AppUser>()
                 .WithMany()
-                .HasForeignKey(a => a.userId)
+                .HasForeignKey(a => a.UserId)
                 .OnDelete(DeleteBehavior.Restrict);
             modelBuilder.Entity<CosmeticUsage>()
                 .HasOne<AppUser>()
                 .WithMany()
-                .HasForeignKey(c => c.userId)
+                .HasForeignKey(c => c.UserId)
                 .OnDelete(DeleteBehavior.Restrict);
         }
     }

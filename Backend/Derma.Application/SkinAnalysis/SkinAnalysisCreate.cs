@@ -51,7 +51,7 @@ namespace Derma.Application.SkinAnalysis
 
                 var skinAnalysis = request.SkinAnalysis;
 
-                skinAnalysis.userId = id;
+                skinAnalysis.UserId = id;
 
                 await _context.SkinAnalysis.AddAsync(
                     skinAnalysis,
