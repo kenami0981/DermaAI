@@ -20,7 +20,6 @@ DISCLAIMER = "To podsumowanie statystyczne, a nie diagnoza ani zalecenie leczeni
 REPORT_CHARTS = (
     ("factor_lag_profile.png", "Kiedy widać związek z nasileniem trądziku"),
     ("factor_timeline.png", "Jak zmieniało się nasilenie trądziku w czasie"),
-    ("factor_lines.png", "Nasilenie trądziku a czynniki i kosmetyki"),
     ("face_heatmap_front.png", "Zmiany na twarzy - przód"),
     ("face_heatmap_left.png", "Zmiany na twarzy - profil lewy"),
     ("face_heatmap_right.png", "Zmiany na twarzy - profil prawy"),
@@ -113,9 +112,11 @@ def _change_phrase(diff: Any) -> str:
     except (TypeError, ValueError):
         return "nieznacznie"
     amount = _format_percent(abs(number)).rstrip("%")
-    points = abs(number) * 100
+    points = int(round(abs(number) * 100))
     if points == 1:
         unit = "punkt procentowy"
+    elif points % 10 in (2, 3, 4) and not 12 <= points % 100 <= 14:
+        unit = "punkty procentowe"
     else:
         unit = "punktów procentowych"
     if number > 0:
@@ -234,16 +235,49 @@ def build_template_report(context: dict[str, Any]) -> str:
     return "\n".join(lines) + "\n"
 
 
-def _chart_interpretation(filename: str, context: dict[str, Any]) -> str:
+def _is_factor_line_chart(filename: str) -> bool:
+    return filename == "factor_lines.png" or filename.startswith("factor_line_")
+
+
+def _chart_reading_help(filename: str) -> str:
     if filename == "factor_lag_profile.png":
-        parts = [
+        return (
             "Każdy wiersz to jeden czynnik lub kosmetyk, a kolumna to liczba dni "
             "opóźnienia. Czerwone pole oznacza wyższe nasilenie po kontakcie "
             "(może mieć zły wpływ), zielone - niższe (może mieć dobry wpływ). "
             "Gwiazdki oznaczają wyniki wyraźne statystycznie, a szare pola - brak "
             "porównania lub zbyt małą próbę. Wartość 0,10 na wykresie to 10 punktów "
             "procentowych."
-        ]
+        )
+    if filename == "factor_timeline.png":
+        return (
+            "Zielona linia to średnia krocząca z 4 dni - wygładza krótkie wahania "
+            "i pokazuje ogólny kierunek zmian. Opadająca linia oznacza poprawę, "
+            "a rosnąca pogorszenie."
+        )
+    if _is_factor_line_chart(filename):
+        return (
+            "Każdy wykres dotyczy jednego czynnika lub kosmetyku. Zielona linia "
+            "pokazuje nasilenie trądziku (oś lewa, 0-1, czyli 0-100%), a "
+            "pomarańczowa - jak często dany czynnik występował lub kosmetyk był "
+            "stosowany (oś prawa, 0-100%). Obie linie są uśrednione w 4-dniowych "
+            "oknach. Warto patrzeć, czy po wzroście pomarańczowej linii zielona "
+            "zmienia się chwilę później - ale pojedyncze punkty mogą być przypadkowe."
+        )
+    if filename.startswith("face_heatmap_"):
+        return (
+            "Na trzech obrazkach obok siebie widać od lewej: profil lewy, przód "
+            "i profil prawy. Czerwone miejsca pokazują, jak często w danym punkcie "
+            "twarzy wykrywano zmiany trądzikowe - im ciemniejszy czerwony, tym "
+            "częściej. Pod kolorami widać delikatne zdjęcie twarzy, które pomaga "
+            "zorientować się, w których miejscach pojawiały się zmiany. "
+            "Porównanie trzech ujęć pokazuje, gdzie zmiany były najbardziej widoczne."
+        )
+    return ""
+
+
+def _chart_data_summary(filename: str, context: dict[str, Any]) -> str:
+    if filename == "factor_lag_profile.png":
         examples: list[str] = []
         for factor in context.get("factors", []):
             lags = [
@@ -261,62 +295,111 @@ def _chart_interpretation(filename: str, context: dict[str, Any]) -> str:
                 f"{_change_phrase(diff)})"
             )
         if examples:
-            parts.append("W Twoich danych widać m.in.: " + "; ".join(examples[:3]) + ".")
-        else:
-            parts.append(
-                "W Twoich danych żaden czynnik ani kosmetyk nie wyróżnia się "
-                "wyraźnie na tle pozostałych."
-            )
-        return " ".join(parts)
+            return "Widać m.in.: " + "; ".join(examples[:3]) + "."
+        return (
+            "W Twoich danych żaden czynnik ani kosmetyk nie wyróżnia się "
+            "wyraźnie na tle pozostałych."
+        )
 
     if filename == "factor_timeline.png":
         overall = context.get("overall", {})
         return (
-            "Zielona linia to średnia krocząca z 4 dni - wygładza krótkie wahania "
-            "i pokazuje ogólny kierunek zmian. Opadająca linia oznacza poprawę. "
-            "W Twoich danych: "
             f"{_trend_label(overall.get('trend'))}, od "
             f"{_format_percent(overall.get('first_score'))} na początku do "
             f"{_format_percent(overall.get('last_score'))} na końcu "
             f"(średnio {_format_percent(overall.get('mean_score'))})."
         )
 
-    if filename == "factor_lines.png":
-        return (
-            "Każdy panel to jeden czynnik lub kosmetyk. Zielona linia pokazuje "
-            "nasilenie trądziku, a pomarańczowa - jak często dany czynnik występował "
-            "lub kosmetyk był stosowany (uśrednione w 4-dniowych oknach). Warto "
-            "patrzeć, czy po wzroście pomarańczowej linii zielona zmienia się chwilę "
-            "później - ale pojedyncze punkty mogą być przypadkowe."
-        )
+    if _is_factor_line_chart(filename):
+        return ""
 
     if filename.startswith("face_heatmap_"):
-        text = (
-            "Na trzech obrazkach obok siebie widać od lewej: profil lewy, przód "
-            "i profil prawy. Czerwone miejsca pokazują, jak często w danym punkcie "
-            "twarzy wykrywano zmiany trądzikowe - im ciemniejszy czerwony, tym "
-            "częściej. Pod kolorami widać delikatne zdjęcie twarzy, które pomaga "
-            "zorientować się, w których miejscach pojawiały się zmiany. "
-            "Porównanie trzech ujęć pokazuje, gdzie zmiany były najbardziej widoczne."
-        )
         faces = [
             row
             for row in context.get("face_orientation", [])
             if row.get("mean_score") is not None
         ]
-        if faces:
-            top = max(faces, key=lambda row: float(row["mean_score"]))
-            low = min(faces, key=lambda row: float(row["mean_score"]))
-            text += (
-                f" Najwyższe średnie nasilenie widać na ujęciu: "
-                f"{str(top.get('label', top.get('orientation', ''))).lower()} "
-                f"({_format_percent(top.get('mean_score'))}), a najniższe: "
-                f"{str(low.get('label', low.get('orientation', ''))).lower()} "
-                f"({_format_percent(low.get('mean_score'))})."
-            )
-        return text
+        if not faces:
+            return ""
+        top = max(faces, key=lambda row: float(row["mean_score"]))
+        low = min(faces, key=lambda row: float(row["mean_score"]))
+        return (
+            f"Najwyższe średnie nasilenie widać na ujęciu: "
+            f"{str(top.get('label', top.get('orientation', ''))).lower()} "
+            f"({_format_percent(top.get('mean_score'))}), a najniższe: "
+            f"{str(low.get('label', low.get('orientation', ''))).lower()} "
+            f"({_format_percent(low.get('mean_score'))})."
+        )
 
     return ""
+
+
+def _factor_line_summary(factor: dict[str, Any]) -> str:
+    same_day = factor.get("same_day") or {}
+    try:
+        n_with = int(same_day.get("n_with") or 0)
+        n_without = int(same_day.get("n_without") or 0)
+    except (TypeError, ValueError):
+        return ""
+    if n_with <= 0:
+        return ""
+
+    kind = factor.get("kind")
+    if n_without <= 0:
+        if kind == "kosmetyk":
+            return (
+                f"Kosmetyk był stosowany we wszystkich {n_with} dniach analizy. "
+                "Nie było dnia bez niego, więc nie da się porównać i nie oceniamy wpływu."
+            )
+        return (
+            f"Czynnik występował we wszystkich {n_with} dniach analizy. "
+            "Nie było dnia bez niego, więc nie da się porównać i nie oceniamy wpływu."
+        )
+
+    mean_with = same_day.get("mean_with")
+    mean_without = same_day.get("mean_without")
+    diff = same_day.get("diff")
+    if mean_with is None or mean_without is None or diff is None:
+        return ""
+
+    total = n_with + n_without
+    if kind == "kosmetyk":
+        occurrence = f"Kosmetyk był stosowany w {n_with} z {total} dni"
+    else:
+        occurrence = f"Czynnik występował w {n_with} z {total} dni"
+    sentence = (
+        f"{occurrence}. Średnie nasilenie w tych dniach wyniosło "
+        f"{_format_percent(mean_with)}, a bez niego {_format_percent(mean_without)} "
+        f"({_change_phrase(diff)})."
+    )
+
+    p_value = same_day.get("mannwhitney_p")
+    try:
+        p_number = float(p_value) if p_value is not None else None
+    except (TypeError, ValueError):
+        p_number = None
+
+    if n_with < 5:
+        sentence += " To bardzo mało dni, więc trudno wyciągać z tego wnioski."
+    elif p_number is not None and p_number < 0.05:
+        sentence += f" Wynik jest wyraźny statystycznie - {_effect_phrase(diff)}."
+    elif p_number is not None:
+        sentence += " Nie widać tu wyraźnego związku."
+    return sentence
+
+
+def _factor_sort_key(factor: dict[str, Any]) -> tuple[bool, float]:
+    same_day = factor.get("same_day") or {}
+    try:
+        n_with = int(same_day.get("n_with") or 0)
+    except (TypeError, ValueError):
+        n_with = 0
+    diff = same_day.get("diff")
+    try:
+        abs_diff = abs(float(diff)) if diff is not None else 0.0
+    except (TypeError, ValueError):
+        abs_diff = 0.0
+    return (n_with == 0, -abs_diff)
 
 
 def build_charts_section(
@@ -325,16 +408,59 @@ def build_charts_section(
     context = context or {}
     lines: list[str] = []
     face_charts: list[tuple[str, str]] = []
+
     for filename, caption in REPORT_CHARTS:
         if not (charts_dir / filename).is_file():
             continue
         if filename.startswith("face_heatmap_"):
             face_charts.append((filename, caption))
             continue
+
         lines.extend(["", f"### {caption}", "", f"![{caption}]({filename})"])
-        interpretation = _chart_interpretation(filename, context)
-        if interpretation:
-            lines.extend(["", f"**Jak to czytać:** {interpretation}"])
+
+        reading = _chart_reading_help(filename)
+        if reading:
+            lines.extend(["", f"**Jak to czytać:** {reading}"])
+
+        summary = _chart_data_summary(filename, context)
+        if summary:
+            lines.extend(["", f"**Co widać w Twoich danych:** {summary}"])
+
+    factor_lines: list[str] = []
+    for factor in sorted(context.get("factors", []), key=_factor_sort_key):
+        filename = str(factor.get("line_chart") or "")
+        if not filename or not (charts_dir / filename).is_file():
+            continue
+        summary = _factor_line_summary(factor)
+        if not summary:
+            continue
+        label = str(factor.get("label") or "czynnik")
+        factor_lines.extend(
+            [
+                "",
+                f"#### {label}",
+                "",
+                f"![{label}]({filename})",
+                "",
+                f"**Co widać na wykresie:** {summary}",
+            ]
+        )
+
+    if factor_lines:
+        reading = _chart_reading_help("factor_lines.png")
+        lines.extend(
+            [
+                "",
+                "### Nasilenie trądziku a czynniki i kosmetyki",
+                "",
+                "Poniżej każdy czynnik i kosmetyk ma osobny wykres. Wyniki mówią "
+                "o tym, co występowało razem, a nie o bezpośrednim wpływie.",
+                "",
+                f"**Jak to czytać:** {reading}",
+                *factor_lines,
+            ]
+        )
+
     if face_charts:
         face_order = {
             "face_heatmap_left.png": 0,
@@ -342,12 +468,15 @@ def build_charts_section(
             "face_heatmap_right.png": 2,
         }
         face_charts.sort(key=lambda item: face_order.get(item[0], 99))
-        face_interpretation = _chart_interpretation(
-            face_charts[0][0], context
-        )
+
         lines.extend(["", "### Zmiany na twarzy", ""])
-        if face_interpretation:
-            lines.extend([f"**Jak to czytać:** {face_interpretation}", ""])
+        reading = _chart_reading_help(face_charts[0][0])
+        summary = _chart_data_summary(face_charts[0][0], context)
+        if reading:
+            lines.extend([f"**Jak to czytać:** {reading}", ""])
+        if summary:
+            lines.extend([f"**Co widać w Twoich danych:** {summary}", ""])
+
         images = " ".join(
             f'<img src="{filename}" width="32%" alt="{caption}">'
             for filename, caption in face_charts
@@ -360,6 +489,7 @@ def build_charts_section(
                 "",
             ]
         )
+
     if not lines:
         return ""
     return "\n".join(["## Wykresy", *lines]).rstrip() + "\n"
@@ -453,6 +583,19 @@ def attach_medication_note(text: str, context: dict[str, Any]) -> str:
     return text.rstrip() + "\n\n" + note + "\n"
 
 
+def ensure_required_sections(text: str) -> str:
+    """Upewnia się, że lista czynników ma swój nagłówek sekcji."""
+    heading = "## Co mogło mieć zły lub dobry wpływ"
+    if heading in text:
+        return text
+    lines = text.splitlines()
+    for index, line in enumerate(lines):
+        if line.lstrip().startswith("- **"):
+            lines[index:index] = [heading, ""]
+            return "\n".join(lines).rstrip() + "\n"
+    return text
+
+
 def finalize_report(
     text: str,
     charts_dir: Path,
@@ -460,6 +603,7 @@ def finalize_report(
 ) -> str:
     """Dodaje zakres dat, uwagę o lekach i wykresy z interpretacjami."""
     context = context or {}
+    text = ensure_required_sections(text)
     text = attach_date_range(text, context)
     text = attach_medication_note(text, context)
     return attach_charts(text, charts_dir, context)
@@ -527,6 +671,8 @@ def validate_report(text: str, context: dict[str, Any]) -> list[str]:
     lower = text.lower()
     if DISCLAIMER.lower() not in lower:
         issues.append("Brak wymaganego zastrzeżenia.")
+    if re.search(r"\{[A-Za-z_]+\}", text):
+        issues.append("W raporcie pozostały nieuzupełnione placeholdery.")
     for phrase in BANNED_PHRASES:
         if phrase in lower:
             issues.append(f"Niedozwolona fraza: {phrase}")

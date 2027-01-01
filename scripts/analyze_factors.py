@@ -37,10 +37,13 @@ from __future__ import annotations
 
 import argparse
 import csv
+import hashlib
 import math
+import re
 import sqlite3
 import sys
 import textwrap
+import unicodedata
 from collections import defaultdict
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
@@ -435,6 +438,33 @@ def chart_label(item: FactorStats) -> str:
 
 def wrap_label(text: str, width: int = 44) -> str:
     return "\n".join(textwrap.wrap(text, width=width, break_long_words=False)) or text
+
+
+_TRANSLITERATION = str.maketrans(
+    {
+        "ą": "a",
+        "ć": "c",
+        "ę": "e",
+        "ł": "l",
+        "ń": "n",
+        "ó": "o",
+        "ś": "s",
+        "ź": "z",
+        "ż": "z",
+    }
+)
+
+
+def slugify_label(text: str) -> str:
+    ascii_text = unicodedata.normalize("NFKD", text.lower().translate(_TRANSLITERATION))
+    ascii_text = ascii_text.encode("ascii", "ignore").decode("ascii")
+    slug = re.sub(r"[^a-z0-9]+", "_", ascii_text).strip("_")
+    return slug[:48] or "pozycja"
+
+
+def factor_line_chart_filename(label: str, key: str) -> str:
+    digest = hashlib.sha1(key.encode("utf-8")).hexdigest()[:8]
+    return f"factor_line_{slugify_label(label)}_{digest}.png"
 
 
 def subject_label(dataset_label: str) -> str:
@@ -1333,6 +1363,136 @@ def plot_factor_lines(
     print(f"Zapisano wykres: {output_path}")
 
 
+def plot_factor_lines_individual(
+    records: list[Record],
+    score_stats: list[FactorStats],
+    output_dir: Path,
+    dataset_label: str,
+    window_days: int = 4,
+) -> list[Path]:
+    """Generuje osobny wykres liniowy dla każdego czynnika i kosmetyku."""
+    from matplotlib.lines import Line2D
+
+    daily = build_daily_series(records)
+    if not daily:
+        return []
+    start_day = daily[0]["day"]
+    items = [s for s in sort_for_chart(score_stats) if s.n_with > 0]
+    score_values = {entry["day"]: entry["score"] for entry in daily}
+    score_line = bin_values_by_day(score_values, start_day, window_days)
+    saved: list[Path] = []
+
+    for item in items:
+        intake_values = {
+            entry["day"]: (
+                1.0 if any(has_factor(record, item) for record in entry["records"]) else 0.0
+            )
+            for entry in daily
+        }
+        intake_line = bin_values_by_day(intake_values, start_day, window_days)
+
+        fig, ax = plt.subplots(figsize=(11, 3.8))
+        ax.plot(
+            [day for day, _ in score_line],
+            [value for _, value in score_line],
+            color=COLOR_WITH,
+            linewidth=2.4,
+            marker="o",
+            markersize=3.8,
+            label="Nasilenie trądziku (0-1)",
+            zorder=3,
+        )
+        ax.fill_between(
+            [day for day, _ in score_line],
+            [value for _, value in score_line],
+            color=COLOR_WITH,
+            alpha=0.10,
+        )
+        ax.set_ylabel("Nasilenie trądziku (0-1)", color=COLOR_WITH)
+        ax.tick_params(axis="y", labelcolor=COLOR_WITH)
+        ax.grid(True, alpha=0.3)
+        ax.set_axisbelow(True)
+
+        ax_intake = ax.twinx()
+        if item.kind == "kosmetyk":
+            intake_label = "Udział dni ze stosowaniem"
+        else:
+            intake_label = "Udział dni ze spożyciem"
+        ax_intake.plot(
+            [day for day, _ in intake_line],
+            [value for _, value in intake_line],
+            color="#e67e22",
+            linewidth=2.1,
+            marker="o",
+            markersize=3.8,
+            label=intake_label,
+            zorder=4,
+        )
+        ax_intake.fill_between(
+            [day for day, _ in intake_line],
+            [value for _, value in intake_line],
+            color="#e67e22",
+            alpha=0.10,
+        )
+        ax_intake.set_ylim(-0.08, 1.12)
+        ax_intake.set_yticks([0.0, 0.5, 1.0])
+        ax_intake.set_yticklabels(["0%", "50%", "100%"])
+        ax_intake.set_ylabel(intake_label, color="#e67e22", fontsize=9.5)
+        ax_intake.tick_params(axis="y", labelcolor="#e67e22", labelsize=9)
+
+        ax.set_title(
+            wrap_label(item.label, 90),
+            fontsize=11.5,
+            fontweight="bold",
+            loc="left",
+            pad=9,
+        )
+        ax.xaxis.set_major_locator(mdates.AutoDateLocator())
+        ax.xaxis.set_major_formatter(mdates.DateFormatter("%d.%m.%Y"))
+        ax.tick_params(axis="x", labelsize=9, rotation=30)
+
+        fig.legend(
+            handles=[
+                Line2D(
+                    [0],
+                    [0],
+                    color=COLOR_WITH,
+                    linewidth=2.4,
+                    marker="o",
+                    markersize=4,
+                    label="Nasilenie trądziku (0-1)",
+                ),
+                Line2D(
+                    [0],
+                    [0],
+                    color="#e67e22",
+                    linewidth=2.1,
+                    marker="o",
+                    markersize=4,
+                    label=intake_label,
+                ),
+            ],
+            loc="upper right",
+            ncol=2,
+            frameon=False,
+            fontsize=9,
+        )
+        fig.suptitle(
+            f"{subject_label(dataset_label)} · uśrednienie {window_days}-dniowe",
+            fontsize=10,
+            color="#455a64",
+            y=0.995,
+        )
+        fig.tight_layout(rect=(0, 0, 1, 0.93))
+        output_path = output_dir / factor_line_chart_filename(item.label, item.key)
+        output_path.parent.mkdir(parents=True, exist_ok=True)
+        fig.savefig(output_path, dpi=150, bbox_inches="tight")
+        plt.close(fig)
+        saved.append(output_path)
+        print(f"Zapisano wykres: {output_path}")
+    return saved
+
+
 def _centered_rolling_mean(values: list[float], window: int = 4) -> np.ndarray:
     """Średnia krocząca z dokładnie `window` punktów (centrowana, brzegi dopełniane)."""
     arr = np.asarray(values, dtype=float)
@@ -1594,6 +1754,7 @@ def build_report_context(
                 "key": key,
                 "label": base.label,
                 "kind": base.kind,
+                "line_chart": factor_line_chart_filename(base.label, key),
                 "same_day": {
                     "n_with": base.n_with,
                     "n_without": base.n_without,
@@ -2202,6 +2363,13 @@ def main() -> int:
         records,
         stats_by_metric["score"],
         output_dir / "factor_lines.png",
+        dataset_label,
+        window_days=args.window_days,
+    )
+    plot_factor_lines_individual(
+        records,
+        stats_by_metric["score"],
+        output_dir,
         dataset_label,
         window_days=args.window_days,
     )
