@@ -57,12 +57,18 @@ export function LoginPage() {
                 navigate("/analysis");
             }
         } catch (err: any) {
-            setError(
-                err.response?.data?.message ||
-                (isRegister
-                    ? "Nie udało się utworzyć konta."
-                    : "Nieprawidłowy email lub hasło.")
-            );
+            if (err.response?.status === 401) {
+        setError("Nieprawidłowy email lub hasło.");
+    }
+    else if (!err.response) {
+        setError("Nie można połączyć się z serwerem. Sprawdź połączenie internetowe lub spróbuj ponownie później.");
+    } else {
+        setError(
+            err.response?.data?.message ||
+            (isRegister
+                ? "Nie udało się utworzyć konta."
+                : "Wystąpił błąd podczas logowania."))
+            }
         } finally {
             setLoading(false);
         }

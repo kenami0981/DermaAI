@@ -23,7 +23,8 @@ namespace Derma.API.Services
             var claims = new List<Claim>
             {
                 new(ClaimTypes.NameIdentifier, user.Id.ToString()),
-                new(ClaimTypes.Name, user.UserName!)
+                new(ClaimTypes.Name, user.UserName!),
+                 new(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString())
 
             };
             foreach (var role in roles)
@@ -35,7 +36,7 @@ namespace Derma.API.Services
             var descriptor = new SecurityTokenDescriptor
             {
                 Subject = new ClaimsIdentity(claims),
-                Expires = DateTime.UtcNow.AddHours(2),
+                Expires = DateTime.UtcNow.AddMinutes(30),
                 SigningCredentials = new SigningCredentials(key, SecurityAlgorithms.HmacSha256)
             };
 

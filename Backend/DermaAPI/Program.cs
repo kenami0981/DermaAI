@@ -54,6 +54,9 @@ builder.Services.AddIdentityCore<AppUser>(opt =>
 .AddRoles<IdentityRole<Guid>>()
 .AddEntityFrameworkStores<DataContext>();
 //Dodawanie JWT
+//blacklista tokenów jwt po kliknięciu przycisku "Wyloguj" na frontendzie
+builder.Services.AddSingleton<TokenBlacklist>();
+
 builder.Services.AddAuthentication(cfg => {
     cfg.DefaultAuthenticateScheme = JwtBearerDefaults.AuthenticationScheme;
     cfg.DefaultChallengeScheme = JwtBearerDefaults.AuthenticationScheme;
@@ -72,6 +75,7 @@ builder.Services.AddAuthentication(cfg => {
         ValidateAudience = false,
         ClockSkew = TimeSpan.Zero
     };
+    
     //Odczytanie tokenu z zapytania do SignalR
     x.Events = new JwtBearerEvents
     {
@@ -81,6 +85,15 @@ builder.Services.AddAuthentication(cfg => {
             if (!string.IsNullOrEmpty(token) &&
                 context.HttpContext.Request.Path.StartsWithSegments("/hubs/analysis"))
                 context.Token = token;
+            return Task.CompletedTask;
+        },
+        OnTokenValidated = ctx => { 
+            var jti = ctx.Principal?.FindFirst("jti")?.Value;
+            var blacklist = ctx.HttpContext.RequestServices.GetRequiredService<TokenBlacklist>();
+
+            if (jti == null || blacklist.IsRevoked(jti))
+                ctx.Fail("Token jest nieważny.");
+
             return Task.CompletedTask;
         }
     };
