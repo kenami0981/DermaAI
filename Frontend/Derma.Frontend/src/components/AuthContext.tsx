@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
+import api from "../services/api";
 
 function getExpiry(token: string | null): number | null {
     if (!token) return null;
@@ -38,10 +39,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setToken(newToken);
     }, []);
 
+    const clearSession = useCallback(() => {
+    localStorage.removeItem("token");
+    setToken(null);
+}, []);
+
     const logout = useCallback(() => {
-        localStorage.removeItem("token");
-        setToken(null);
-    }, []);
+        var current = localStorage.getItem("token");
+        if (current) {
+            api.post("/Account/logout", null, {
+                headers: { Authorization: `Bearer ${current}` },
+            }).catch(() => {});
+        }
+        clearSession();
+    }, [clearSession]);
+    
 
     // automatyczne wylogowanie w chwili wygaśnięcia tokenu
     useEffect(() => {
@@ -64,6 +76,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             window.removeEventListener("storage", onStorage);
         };
     }, []);
+    
 
     return (
         <AuthContext.Provider value={{ isLoggedIn: !!token, login, logout }}>
@@ -75,5 +88,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 export function useAuth() {
     const ctx = useContext(AuthContext);
     if (!ctx) throw new Error("useAuth musi być użyte wewnątrz AuthProvider");
+    
     return ctx;
+    
 }
